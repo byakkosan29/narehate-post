@@ -903,6 +903,8 @@
       new Promise((r) => setTimeout(r, calm() ? 0 : 900))
     ]);
     clearInterval(ticker);
+    // TEMPORARY preview-only look inside without signing in (removed after testing)
+    if (location.hostname.indexOf('redesign.') === 0 && /[?&]peek\b/.test(location.search) && !state.user) state.user = { NAME: 'Preview visitor' };
 
     setDoorHint();
     setupGoogle();

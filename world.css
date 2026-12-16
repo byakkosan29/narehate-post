@@ -317,7 +317,8 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 }
 .sheet.is-art .sheet-accept span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sheet.is-art .sheet-accept:hover, .sheet.is-art .sheet-accept:focus-visible { box-shadow: 0 0 2.2cqw rgba(255, 196, 120, 0.55); background-color: rgba(255, 220, 160, 0.08); outline: none; }
-.sheet.is-art .sheet-status { position: absolute; left: 20%; right: 20%; top: 48.6%; margin: 0; text-align: center; font: italic max(11px, 1.05cqw) var(--serif); color: var(--wax); }
+.sheet.is-art .sheet-status { position: absolute; left: 50%; top: 93.4%; transform: translateX(-50%); max-width: 56%; margin: 0; padding: 0.25em 1em; border-radius: 1em; text-align: center; font: italic max(12px, 1.05cqw) var(--serif); color: var(--wax); background: rgba(244, 232, 207, 0.92); box-shadow: 0 0 1cqw rgba(244, 232, 207, 0.9); }
+.sheet.is-art .sheet-status:empty { display: none; }
 
 /* the quill pass: a warm sweep across each field as the sheet arrives */
 .sheet-field { --i: 0; }

@@ -300,7 +300,7 @@
     const stageW = Math.max(innerWidth, innerHeight * 16 / 9);
     const scaled = stageW * 1.05;
     pan.max = Math.max(0, (scaled - innerWidth) / 2);
-    if (pan.max > 4) {
+    if (pan.max > innerWidth * 0.12) {
       // start looking at the dispatch desk, a little left of centre
       pan.value = clampPan((0.5 - 0.455) * scaled);
       const hint = $('lobby-hint');
@@ -310,6 +310,7 @@
         sessionStorage.setItem('narehate-pan-hint', '1');
       }
     } else {
+      pan.max = 0;
       pan.value = 0;
     }
     applyRig();
@@ -321,7 +322,7 @@
     let start = null;
     let moved = false;
     scene.addEventListener('pointerdown', (e) => {
-      if (pan.max <= 4 || e.button > 0) return;
+      if (pan.max <= 0 || e.button > 0) return;
       if (e.target.closest('.lobby-header, .directory')) return;
       start = { x: e.clientX, pan: pan.value, id: e.pointerId };
       moved = false;
@@ -753,6 +754,7 @@
     const holder = $('room-holder');
     holder.replaceChildren();
     scenes.room.setAttribute('aria-label', room.title);
+    scenes.room.classList.toggle('has-own-back', !!room.path);
 
     if (room.path) {
       const frame = el('iframe', { class: 'room-frame', src: room.path, title: room.title });
@@ -771,7 +773,7 @@
         const notices = (result && result.notices) || [];
         board.replaceChildren();
         if (!notices.length) {
-          board.appendChild(paperNote(room, [el('p', { class: 'muted', text: 'No notices are pinned to the board today.' })]));
+          board.replaceWith(paperNote(room, [el('p', { class: 'muted', text: 'No notices are pinned to the board today.' })]));
           return;
         }
         notices.forEach((n, i) => {
@@ -784,7 +786,7 @@
           ]));
         });
       }).catch(() => {
-        board.replaceChildren(paperNote(room, [el('p', { class: 'muted', text: 'The board could not be read just now. Try again in a moment.' })]));
+        board.replaceWith(paperNote(room, [el('p', { class: 'muted', text: 'The board could not be read just now. Try again in a moment.' })]));
       });
       return;
     }

@@ -473,6 +473,7 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 /* ---------------- ROOMS ---------------- */
 .room-holder { position: absolute; inset: 0; transform: scale(1.06); opacity: 0; transition: transform 1s var(--ease-out), opacity 0.8s ease; }
 #scene-room.is-settled .room-holder { transform: scale(1); opacity: 1; }
+.has-own-back #room-back { display: none; }
 .room-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b0907; }
 .room-art { position: absolute; inset: -3%; background-position: center; background-size: cover; animation: drift 24s ease-in-out infinite alternate; }
 @keyframes drift { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.05) translate3d(-1%, -0.6%, 0); } }

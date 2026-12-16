@@ -265,23 +265,44 @@
     if (state.scene === 'room' && state.user) return leaveRoom({ fromHistory: true });
   });
 
-  /* ---------------- parallax & pan ---------------- */
+  /* ---------------- parallax, pan and tilt ---------------- */
+  // <Start> LOOK AROUND (mouse, drag, tilt)
+  // Computer: the mouse nudges the picture (parallax).
+  // Phone: drag to look around the lobby, and it keeps gliding a little after you let go.
+  //        Tilting the phone turns the view too (Android allows this without asking).
+  // Rooms with a picture can be looked around the same way on a phone.
   let pointer = { x: 0, y: 0 };
   let pan = { value: 0, max: 0 };
+  let tilt = { x: 0, base: null };
+  let roomLook = { drag: 0, base: 50 };
+  const touchLook = !finePointer.matches;
 
   function activeRig() { return state.scene && scenes[state.scene].querySelector('.rig'); }
+  function clampPan(v) { return Math.max(-pan.max, Math.min(pan.max, v)); }
 
   function applyRig() {
     const rig = activeRig();
-    if (!rig) return;
-    rig.style.setProperty('--px', (pointer.x * -14).toFixed(2) + 'px');
-    rig.style.setProperty('--py', (pointer.y * -9).toFixed(2) + 'px');
-    rig.style.setProperty('--pan', (state.scene === 'lobby' ? pan.value : 0).toFixed(1) + 'px');
+    if (rig) {
+      const tiltPan = state.scene === 'lobby' ? -tilt.x * pan.max * 0.55 : 0;
+      rig.style.setProperty('--px', (pointer.x * -14).toFixed(2) + 'px');
+      rig.style.setProperty('--py', (pointer.y * -9).toFixed(2) + 'px');
+      rig.style.setProperty('--pan', (state.scene === 'lobby' ? clampPan(pan.value + tiltPan) : 0).toFixed(1) + 'px');
+    }
+    if (state.scene === 'room') applyRoomLook();
   }
   function resetParallax() {
     pointer = { x: 0, y: 0 };
+    tilt.base = null;   // re-centre the tilt to however the phone is held now
     document.querySelectorAll('.rig').forEach((r) => { r.style.setProperty('--px', '0px'); r.style.setProperty('--py', '0px'); });
     applyRig();
+  }
+
+  // Rooms: slide the room picture sideways (phone only; on a computer it fills the screen anyway).
+  function applyRoomLook() {
+    const art = document.querySelector('#room-holder .room-art');
+    if (!art) return;
+    const x = Math.max(0, Math.min(100, roomLook.base + roomLook.drag - tilt.x * 35));
+    art.style.setProperty('--rx', x.toFixed(1) + '%');
   }
 
   if (finePointer.matches) {
@@ -292,16 +313,20 @@
       applyRig();
     }, { passive: true });
   } else if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') {
-    // Android and others: gentle tilt without asking for anything.
     addEventListener('deviceorientation', (e) => {
       if (calm() || e.gamma === null) return;
-      pointer.x = Math.max(-1, Math.min(1, e.gamma / 25));
+      const angle = (screen.orientation && screen.orientation.angle) || Number(window.orientation) || 0;
+      // left/right tilt, whichever way the phone is turned
+      const side = angle === 90 ? e.beta : (angle === 270 || angle === -90) ? -e.beta : e.gamma;
+      if (tilt.base === null) tilt.base = side;
+      tilt.x = Math.max(-1, Math.min(1, (side - tilt.base) / 24));
+      pointer.x = tilt.x;
       pointer.y = Math.max(-1, Math.min(1, (e.beta - 45) / 25));
       applyRig();
     }, { passive: true });
   }
 
-  /* On phones the lobby picture is wider than the screen: drag to look around. */
+  /* On phones the lobby picture is wider than the screen: drag (or tilt) to look around. */
   function setupPan() {
     const stageW = Math.max(innerWidth, innerHeight * 16 / 9);
     const scaled = stageW * 1.05;
@@ -310,9 +335,10 @@
       // start looking at the dispatch desk, a little left of centre
       pan.value = clampPan((0.5 - 0.455) * scaled);
       const hint = $('lobby-hint');
+      hint.textContent = touchLook ? 'Drag or tilt to look around' : 'Drag to look around';
       if (!sessionStorage.getItem('narehate-pan-hint')) {
         hint.classList.add('is-shown');
-        setTimeout(() => hint.classList.remove('is-shown'), 3200);
+        setTimeout(() => hint.classList.remove('is-shown'), 3400);
         sessionStorage.setItem('narehate-pan-hint', '1');
       }
     } else {
@@ -321,16 +347,32 @@
     }
     applyRig();
   }
-  function clampPan(v) { return Math.max(-pan.max, Math.min(pan.max, v)); }
 
-  (function lobbyDrag() {
-    const scene = scenes.lobby;
+  // Turn the lobby so a hotspot sits in the middle of the screen.
+  function panToSpot(spot) {
+    if (pan.max <= 0 || !spot) return false;
+    const r = spot.getBoundingClientRect();
+    const delta = innerWidth / 2 - (r.left + r.width / 2);
+    if (Math.abs(delta) < innerWidth * 0.08) return false;
+    pan.value = clampPan(pan.value + delta);
+    applyRig();
+    return true;
+  }
+
+  // One drag helper for the lobby and the rooms: follows the finger, then glides to a stop.
+  function dragLook(scene, opts) {
     let start = null;
     let moved = false;
+    let last = null;
+    let velocity = 0;
+    let glide = 0;
     scene.addEventListener('pointerdown', (e) => {
-      if (pan.max <= 0 || e.button > 0) return;
-      if (e.target.closest('.lobby-header, .directory')) return;
-      start = { x: e.clientX, pan: pan.value, id: e.pointerId };
+      if (!opts.enabled() || e.button > 0) return;
+      if (e.target.closest(opts.ignore)) return;
+      cancelAnimationFrame(glide);
+      start = { x: e.clientX, value: opts.get(), id: e.pointerId };
+      last = { x: e.clientX, t: e.timeStamp };
+      velocity = 0;
       moved = false;
     });
     scene.addEventListener('pointermove', (e) => {
@@ -338,21 +380,64 @@
       const dx = e.clientX - start.x;
       if (!moved && Math.abs(dx) > 8) {
         moved = true;
-        scene.querySelector('.rig').classList.add('is-dragging');
+        opts.dragging(true);
       }
-      if (moved) { pan.value = clampPan(start.pan + dx); applyRig(); }
+      if (!moved) return;
+      const dt = Math.max(1, e.timeStamp - last.t);
+      velocity = 0.8 * ((e.clientX - last.x) / dt) + 0.2 * velocity;
+      last = { x: e.clientX, t: e.timeStamp };
+      opts.set(start.value + dx);
     });
     const end = () => {
       if (!start) return;
       start = null;
-      scene.querySelector('.rig').classList.remove('is-dragging');
-      if (moved) setTimeout(() => { moved = false; }, 0);
+      if (!moved) { opts.dragging(false); return; }
+      setTimeout(() => { moved = false; }, 0);
+      if (calm() || Math.abs(velocity) < 0.15) { opts.dragging(false); return; }
+      let prev = performance.now();
+      const step = (now) => {
+        const dt = now - prev;
+        prev = now;
+        velocity *= Math.pow(0.93, dt / 16);
+        opts.set(opts.get() + velocity * dt);
+        if (Math.abs(velocity) > 0.02) glide = requestAnimationFrame(step);
+        else opts.dragging(false);
+      };
+      glide = requestAnimationFrame(step);
     };
     scene.addEventListener('pointerup', end);
     scene.addEventListener('pointercancel', end);
     // a drag is not a click on a spot
     scene.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
-  })();
+  }
+
+  dragLook(scenes.lobby, {
+    enabled: () => pan.max > 0,
+    ignore: '.lobby-header, .room-dock',
+    get: () => pan.value,
+    set: (v) => { pan.value = clampPan(v); applyRig(); },
+    dragging: (on) => scenes.lobby.querySelector('.rig').classList.toggle('is-dragging', on)
+  });
+
+  dragLook(scenes.room, {
+    enabled: () => touchLook && !!document.querySelector('#room-holder .room-art'),
+    ignore: '.room-note, .notice-board, button, iframe',
+    // drag in pixels becomes a % shift of the picture (a full-screen drag moves it 60%)
+    get: () => -roomLook.drag * innerWidth / 60,
+    set: (px) => {
+      roomLook.drag = Math.max(-roomLook.base, Math.min(100 - roomLook.base, -px * 60 / innerWidth));
+      applyRoomLook();
+    },
+    dragging: (on) => { const art = document.querySelector('#room-holder .room-art'); if (art) art.classList.toggle('is-dragging', on); }
+  });
+  // <Finish> LOOK AROUND
+
+  // <Start> HAPTICS (a small tap of the phone at the big moments)
+  function buzz(ms) {
+    if (!touchLook || calm() || !navigator.vibrate) return;
+    try { navigator.vibrate(ms); } catch (error) { /* not allowed here */ }
+  }
+  // <Finish> HAPTICS
 
   addEventListener('resize', () => {
     if (state.scene === 'lobby') setupPan();
@@ -365,13 +450,22 @@
       ? 'Welcome back, ' + displayName(state.user) + ' — enter'
       : 'Approach the door';
     $('door-button').setAttribute('aria-label', state.user ? 'Enter the post office' : 'Approach the door and present your credentials');
+    // <Start> STREET ENTRY PANEL TEXT
+    $('street-enter').textContent = state.user ? 'Enter the office' : 'Present credentials';
+    $('street-register').hidden = !!state.user;
+    // <Finish> STREET ENTRY PANEL TEXT
   }
 
-  $('door-button').addEventListener('click', () => {
+  function approachDoor() {
     if (state.busy) return;
     if (state.user) return enterBuilding();
     openCard();
-  });
+  }
+  $('door-button').addEventListener('click', approachDoor);
+  // <Start> STREET ENTRY PANEL BUTTONS
+  $('street-enter').addEventListener('click', approachDoor);
+  $('street-register').addEventListener('click', () => { if (!state.busy && !state.user) openRegistration(); });
+  // <Finish> STREET ENTRY PANEL BUTTONS
 
   async function openCard() {
     const card = $('gate-card');
@@ -403,7 +497,6 @@
     if (state.scene === 'street') closeCard();
     else if (state.scene === 'room') leaveRoom();
     else if (state.scene === 'desk') closeRegistration();
-    else if (state.scene === 'lobby') toggleDirectory(false);
   });
 
   function setStatus(el, text, calmTone) {
@@ -466,6 +559,7 @@
       if (state.scene !== 'street') { show('street'); await wait(500); }
       scenes.street.classList.remove('is-ajar');
       scenes.street.classList.add('is-open');
+      buzz(18);
       await wait(650);
       aim('street', { x: door.x, y: door.y, scale: 3.1, time: 1.5, light: 1.15 });
       await wait(900);
@@ -674,28 +768,42 @@
     spot.addEventListener('click', () => enterRoom(spot.dataset.room, { from: spot }));
   });
 
-  (function buildDirectory() {
-    const list = $('directory-list');
+  // <Start> ROOM DOCK
+  // One chip per room. Pointing at a chip lights its spot in the lobby;
+  // choosing it turns the lobby toward the spot (on a phone) and walks in.
+  (function buildDock() {
+    const list = $('dock-list');
+    let n = 0;
     Object.keys(ROOMS).forEach((key) => {
-      const li = document.createElement('li');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = ROOMS[key].title;
-      if (ROOMS[key].staff) { li.className = 'is-staff'; btn.setAttribute('aria-label', ROOMS[key].title + ', staff only'); }
-      btn.addEventListener('click', () => { toggleDirectory(false); enterRoom(key); });
-      li.appendChild(btn);
-      list.appendChild(li);
+      const room = ROOMS[key];
+      const spot = document.querySelector('.hotspot[data-room="' + key + '"]');
+      const btn = el('button', { type: 'button', class: 'dock-chip', 'data-room': key, title: room.desc }, [
+        el('span', { class: 'dock-num', text: room.staff ? 'Staff' : String(++n).padStart(2, '0') }),
+        el('span', { class: 'dock-name', text: room.title })
+      ]);
+      if (room.staff) btn.setAttribute('aria-label', room.title + ', staff only');
+      if (spot) {
+        btn.addEventListener('pointerenter', () => spot.classList.add('is-hinted'));
+        btn.addEventListener('pointerleave', () => spot.classList.remove('is-hinted'));
+        btn.addEventListener('focus', () => spot.classList.add('is-hinted'));
+        btn.addEventListener('blur', () => spot.classList.remove('is-hinted'));
+      }
+      btn.addEventListener('click', () => goToRoom(key));
+      list.appendChild(el('li', { class: room.staff ? 'is-staff' : null }, [btn]));
     });
   })();
 
-  function toggleDirectory(open) {
-    const list = $('directory-list');
-    const want = open === undefined ? list.hidden : open;
-    list.hidden = !want;
-    $('directory-toggle').setAttribute('aria-expanded', String(want));
+  async function goToRoom(key) {
+    if (state.busy) return;
+    const spot = document.querySelector('.hotspot[data-room="' + key + '"]');
+    if (spot) {
+      spot.classList.add('is-hinted');
+      if (panToSpot(spot)) await wait(650);   // turn toward the room first
+      setTimeout(() => spot.classList.remove('is-hinted'), 900);
+    }
+    enterRoom(key, { from: spot || undefined });
   }
-  $('directory-toggle').addEventListener('click', () => toggleDirectory());
-  document.addEventListener('click', (e) => { if (!e.target.closest('.directory')) toggleDirectory(false); });
+  // <Finish> ROOM DOCK
 
   $('leave-button').addEventListener('click', async () => {
     if (state.busy) return;
@@ -745,7 +853,10 @@
       pos = left + '% ' + top + '%';
       zoom = 'auto 220%';
     }
-    return el('div', { class: 'room-art is-borrowed', style: "background-image:url('/assets/environments/main_office.webp');background-position:" + pos + ';background-size:' + zoom });
+    // the sideways position is a variable so a phone can look around (see LOOK AROUND)
+    const parts = pos.split(' ');
+    roomLook.base = parseFloat(parts[0]);
+    return el('div', { class: 'room-art is-borrowed', style: "background-image:url('/assets/environments/main_office.webp');background-position:var(--rx, " + parts[0] + ') ' + parts[1] + ';background-size:' + zoom });
   }
 
   function paperNote(room, extra) {
@@ -770,7 +881,9 @@
       return;
     }
 
+    roomLook = { drag: 0, base: 50 };
     holder.appendChild(room.art ? el('div', { class: 'room-art', style: "background-image:url('" + room.art + "')" }) : borrowedView(key));
+    applyRoomLook();
     holder.appendChild(el('div', { class: 'room-shade' }));
 
     if (key === 'notices') {
@@ -833,6 +946,7 @@
       await roomReady;
       state.room = key;
       scenes.room.classList.remove('is-settled');
+      buzz(12);
       show('room');
       if (!opts.fromHistory) route('#room=' + key);
       await nextFrame();
@@ -912,6 +1026,7 @@
       new Promise((r) => setTimeout(r, calm() ? 0 : 900))
     ]);
     clearInterval(ticker);
+    if (location.hostname.indexOf('redesign.') === 0 && /[?&]peek\b/.test(location.search) && !state.user) state.user = { NAME: 'Preview visitor' }; // TEMPORARY: preview-only look inside, removed after testing
 
     setDoorHint();
     setupGoogle();

@@ -191,14 +191,34 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 #scene-street.is-card .door-hint, #scene-street.is-open .door-hint { opacity: 0; }
 @keyframes hint-pulse { 0%, 100% { box-shadow: 0 0 14px rgba(255, 190, 110, 0.12); } 50% { box-shadow: 0 0 30px rgba(255, 190, 110, 0.38); } }
 
-.street-sign {
-  position: absolute; left: 22px; bottom: 18px; z-index: 3;
-  display: flex; gap: 10px; align-items: baseline;
-  font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(241, 234, 223, 0.55);
-  pointer-events: none;
+/* <Start> STREET ENTRY PANEL */
+.door-hint { display: none; }   /* the panel below says it more clearly */
+.street-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  padding: 90px max(28px, env(safe-area-inset-right)) max(26px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left));
+  background: linear-gradient(0deg, rgba(10, 7, 5, 0.88) 0%, rgba(10, 7, 5, 0.55) 55%, rgba(10, 7, 5, 0) 100%);
+  opacity: 0; transform: translateY(14px);
+  transition: opacity 0.9s ease 0.5s, transform 0.9s var(--ease-out) 0.5s;
 }
-.street-sign strong { color: var(--gold); font-weight: normal; }
-.street-sign em { font-style: normal; opacity: 0.6; }
+#scene-street.is-active .street-panel { opacity: 1; transform: none; }
+#scene-street.is-card .street-panel, #scene-street.is-open .street-panel { opacity: 0; transform: translateY(20px); pointer-events: none; transition-delay: 0s; transition-duration: 0.4s; }
+.street-titles span { display: block; font-size: 10px; letter-spacing: 0.36em; text-transform: uppercase; color: rgba(241, 234, 223, 0.6); }
+.street-titles strong { display: block; font-weight: normal; font-size: clamp(30px, 3.4vw, 44px); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); line-height: 1.1; margin: 4px 0 6px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+.street-titles em { display: block; font-size: 14px; color: rgba(241, 234, 223, 0.7); }
+.street-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: min(320px, 100%); flex-shrink: 0; }
+.street-enter { margin: 0; padding: 15px 18px; font-size: 13px; }
+.street-register {
+  border: 0; background: none; cursor: pointer; padding: 8px 4px; font: italic 15px var(--serif);
+  color: rgba(241, 234, 223, 0.82); text-decoration: underline; text-decoration-color: rgba(226, 196, 140, 0.4); text-underline-offset: 4px;
+}
+.street-register:hover, .street-register:focus-visible { color: var(--gold); outline: none; }
+@media (max-width: 700px) {
+  .street-panel { flex-direction: column; align-items: stretch; text-align: center; gap: 16px; padding-top: 120px; }
+  .street-titles em { font-size: 13px; }
+  .street-actions { width: 100%; }
+}
+/* <Finish> STREET ENTRY PANEL */
 
 /* ---------------- PAPER (login card) ---------------- */
 .gate-card {
@@ -422,9 +442,16 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
   opacity: 0; transition: opacity 0.35s ease, transform 0.45s var(--ease-out);
 }
 .hotspot:hover .plaque, .hotspot:focus-visible .plaque, .hotspot.is-hinted .plaque { opacity: 1; transform: translate(-50%, -50%); }
+/* <Start> TOUCH PLAQUES (phones: small labels with a breathing light, always shown) */
 @media (hover: none) {
-  .plaque { opacity: 0.88; transform: translate(-50%, -50%); }
+  .plaque { opacity: 0.9; transform: translate(-50%, -50%); font-size: 9px; letter-spacing: 0.2em; padding: 6px 9px 5px; }
+  .plaque::before {
+    content: ''; position: absolute; left: 50%; top: -16px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
+    background: #ffd796; box-shadow: 0 0 0 0 rgba(255, 215, 150, 0.6); animation: beacon 2.4s ease-out infinite;
+  }
 }
+@keyframes beacon { 0% { box-shadow: 0 0 0 0 rgba(255, 215, 150, 0.65); } 70%, 100% { box-shadow: 0 0 0 14px rgba(255, 215, 150, 0); } }
+/* <Finish> TOUCH PLAQUES */
 
 .lobby-header {
   position: absolute; left: 0; right: 0; top: 0; z-index: 5;
@@ -453,41 +480,59 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 .brass-back { position: absolute; left: 16px; top: max(16px, env(safe-area-inset-top)); z-index: 6; }
 
 .lobby-hint {
-  position: absolute; left: 50%; bottom: 84px; z-index: 5; transform: translateX(-50%);
+  position: absolute; left: 50%; bottom: 96px; z-index: 5; transform: translateX(-50%);
   font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(241, 234, 223, 0.75);
   padding: 8px 14px; border-radius: 30px; background: rgba(12, 9, 7, 0.55); pointer-events: none;
   opacity: 0; transition: opacity 0.8s ease;
 }
 .lobby-hint.is-shown { opacity: 1; }
 
-.directory { position: absolute; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 6; }
-.directory-list {
-  position: absolute; left: 0; bottom: calc(100% + 10px); margin: 0; padding: 10px; list-style: none; min-width: 220px;
-  background: linear-gradient(170deg, #2a1f16, #17110c); border: 1px solid rgba(226, 196, 140, 0.35); border-radius: 3px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+/* <Start> ROOM DOCK */
+.room-dock {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  padding: 36px 0 max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(0deg, rgba(10, 7, 5, 0.82), rgba(10, 7, 5, 0));
+  opacity: 0; transform: translateY(12px); transition: opacity 0.8s ease 0.8s, transform 0.8s var(--ease-out) 0.8s;
 }
-.directory-list li { counter-increment: room; }
-.directory-list button {
-  display: flex; gap: 12px; width: 100%; padding: 10px 8px; border: 0; background: transparent; cursor: pointer; text-align: left;
-  color: var(--cream); font-size: 15px; font-style: italic; border-bottom: 1px solid rgba(226, 196, 140, 0.12);
+#scene-lobby.is-active .room-dock { opacity: 1; transform: none; }
+.dock-list {
+  display: flex; gap: 8px; margin: 0 auto; padding: 4px 18px; list-style: none; width: max-content; max-width: 100%;
+  overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
-.directory-list li:last-child button { border-bottom: 0; }
-/* <Start> STAFF ROOM IN THE DIRECTORY */
-.directory-list li.is-staff { counter-increment: none; border-top: 1px dashed rgba(226, 196, 140, 0.25); }
-.directory-list li.is-staff button::before { content: 'Staff'; }
-.directory-list li.is-staff button { opacity: 0.75; }
-/* <Finish> STAFF ROOM IN THE DIRECTORY */
-.directory-list button::before { content: counter(room, decimal-leading-zero); font-style: normal; font-size: 11px; letter-spacing: 0.2em; color: var(--gold); padding-top: 3px; }
-.directory-list button:hover, .directory-list button:focus-visible { background: rgba(226, 196, 140, 0.1); outline: none; }
+.dock-list::-webkit-scrollbar { display: none; }
+.dock-list li { flex: 0 0 auto; scroll-snap-align: center; }
+.dock-chip {
+  display: flex; align-items: baseline; gap: 8px; padding: 11px 15px; cursor: pointer;
+  font: italic 15px var(--serif); color: var(--cream); white-space: nowrap;
+  background: rgba(24, 17, 12, 0.72); border: 1px solid rgba(226, 196, 140, 0.32); border-radius: 30px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.dock-chip:hover, .dock-chip:focus-visible { background: rgba(60, 42, 26, 0.85); border-color: var(--gold); outline: none; }
+.dock-chip:active { transform: scale(0.97); }
+.dock-num { font: normal 10px var(--serif); letter-spacing: 0.2em; color: var(--gold); }
+.dock-list li.is-staff { margin-left: 10px; padding-left: 12px; border-left: 1px dashed rgba(226, 196, 140, 0.3); }
+.dock-list li.is-staff .dock-chip { opacity: 0.72; border-style: dashed; }
+.dock-list li.is-staff .dock-num { text-transform: uppercase; }
+
+.ghost-button {
+  font: 11px/1 var(--serif); letter-spacing: 0.22em; text-transform: uppercase; color: var(--cream);
+  background: rgba(24, 17, 12, 0.5); border: 1px solid rgba(226, 196, 140, 0.35); border-radius: 30px; padding: 9px 14px; cursor: pointer;
+}
+.ghost-button:hover, .ghost-button:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
+/* <Finish> ROOM DOCK */
 
 /* ---------------- ROOMS ---------------- */
 .room-holder { position: absolute; inset: 0; transform: scale(1.06); opacity: 0; transition: transform 1s var(--ease-out), opacity 0.8s ease; }
 #scene-room.is-settled .room-holder { transform: scale(1); opacity: 1; }
 .has-own-back #room-back { display: none; }
 .room-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #0b0907; }
-.room-art { position: absolute; inset: -3%; background-position: center; background-size: cover; animation: drift 24s ease-in-out infinite alternate; }
+.room-art { position: absolute; inset: -3%; background-position: var(--rx, 50%) 50%; background-size: cover; transition: background-position 0.9s var(--ease-out); animation: drift 24s ease-in-out infinite alternate; }
 @keyframes drift { from { transform: scale(1) translate3d(0, 0, 0); } to { transform: scale(1.05) translate3d(-1%, -0.6%, 0); } }
 .room-art.is-borrowed { filter: blur(3px) brightness(0.55); }
+.room-art.is-dragging { transition: none; }
+#scene-room { touch-action: pan-y; }
 .room-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, rgba(12, 9, 7, 0.15), rgba(12, 9, 7, 0.7)); }
 .room-note {
   position: absolute; left: 50%; top: 52%; width: min(90vw, 440px); z-index: 2;
@@ -520,11 +565,22 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 @keyframes note-pin { from { opacity: 0; transform: translateY(-24px) rotate(calc(var(--r, 0deg) * 3)); } }
 
 /* ---------------- SMALL SCREENS ---------------- */
+/* <Start> PHONE ROOMS: the picture stays in view, the paper sits low like a card on a counter */
+@media (max-width: 700px) {
+  .room-note { top: auto; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%) rotate(-1deg); padding: 22px 20px 18px; }
+  @keyframes note-in { from { opacity: 0; transform: translateX(-50%) translateY(40px) rotate(3deg); } }
+  .room-note h2 { font-size: 24px; }
+  .room-note p { font-size: 15px; }
+  .notice-board { top: 56%; max-height: 78vh; }
+  .brass-back { padding: 11px 14px; }
+  .lobby-who .lobby-greeting { display: none; }
+  .dock-chip { padding: 10px 13px; font-size: 14px; }
+}
+/* <Finish> PHONE ROOMS */
 @media (max-width: 700px) {
   .lobby-brand strong { font-size: 16px; }
   .lobby-greeting { font-size: 13px; }
   .lobby-header .brass-button { padding: 8px 10px; font-size: 10px; }
-  .street-sign { display: none; }
   .card-title { font-size: 24px; }
 }
 

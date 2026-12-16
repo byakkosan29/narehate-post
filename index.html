@@ -50,11 +50,21 @@
         </button>
       </div></div></div>
 
-      <div class="street-sign" aria-hidden="true">
-        <span>Royal Postal Service</span>
-        <strong>Narehate</strong>
-        <em>Est. 826</em>
+      <!-- <Start> STREET ENTRY PANEL
+           The two ways in, always visible: present credentials or register.
+           Hidden while the login card is out or the doors are opening. -->
+      <div id="street-panel" class="street-panel">
+        <div class="street-titles">
+          <span>Royal Postal Service</span>
+          <strong>Narehate</strong>
+          <em>Correspondence from somewhere that never existed.</em>
+        </div>
+        <div class="street-actions">
+          <button type="button" id="street-enter" class="wax-button street-enter">Present credentials</button>
+          <button type="button" id="street-register" class="street-register">New here? Register as a correspondent</button>
+        </div>
       </div>
+      <!-- <Finish> STREET ENTRY PANEL -->
 
       <!-- Login card: slides out of the brass letter slot -->
       <div id="gate-card" class="gate-card" hidden>
@@ -150,20 +160,25 @@
         </div>
       </div></div></div>
 
+      <!-- <Start> LOBBY HEADER -->
       <header class="lobby-header">
         <div class="lobby-brand"><span>Narehate Postal Service</span><strong>Central Office</strong><em class="lobby-motto">We do not tell the stories. We deliver them.</em></div>
         <div class="lobby-who">
           <span id="lobby-greeting" class="lobby-greeting">Welcome, correspondent</span>
-          <button type="button" id="leave-button" class="brass-button">Leave the office</button>
+          <button type="button" id="leave-button" class="ghost-button">Leave</button>
         </div>
       </header>
+      <!-- <Finish> LOBBY HEADER -->
 
       <div id="lobby-hint" class="lobby-hint" aria-hidden="true">Drag to look around</div>
 
-      <nav class="directory" aria-label="Directory of the office">
-        <button type="button" id="directory-toggle" class="brass-button" aria-expanded="false" aria-controls="directory-list">Directory</button>
-        <ol id="directory-list" class="directory-list" hidden></ol>
+      <!-- <Start> ROOM DOCK
+           Every room in one row at the bottom (swipe it on a phone).
+           Choosing a room turns the lobby toward it, then walks in. -->
+      <nav id="room-dock" class="room-dock" aria-label="Rooms of the Central Office">
+        <ol id="dock-list" class="dock-list"></ol>
       </nav>
+      <!-- <Finish> ROOM DOCK -->
     </section>
 
     <!-- ================= ROOM ================= -->

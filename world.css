@@ -337,7 +337,7 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 }
 .sheet.is-paper .sheet-form {
   position: relative; margin: 0; padding: 22px 22px 18px; border-radius: 3px; color: var(--ink);
-  max-height: calc(100dvh - 92px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  max-height: calc(100dvh - 92px); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
   background:
     radial-gradient(ellipse at 18% 8%, rgba(255, 252, 240, 0.75), rgba(255, 252, 240, 0) 45%),
     radial-gradient(ellipse at 90% 96%, rgba(150, 100, 50, 0.25), rgba(150, 100, 50, 0) 50%),

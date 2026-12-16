@@ -270,7 +270,7 @@
     if (!rig) return;
     rig.style.setProperty('--px', (pointer.x * -14).toFixed(2) + 'px');
     rig.style.setProperty('--py', (pointer.y * -9).toFixed(2) + 'px');
-    rig.style.setProperty('--pan', pan.value.toFixed(1) + 'px');
+    rig.style.setProperty('--pan', (state.scene === 'lobby' ? pan.value : 0).toFixed(1) + 'px');
   }
   function resetParallax() {
     pointer = { x: 0, y: 0 };

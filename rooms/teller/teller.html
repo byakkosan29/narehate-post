@@ -1,4 +1,5 @@
-/* =============================================================
+<!DOCTYPE html>
+<!-- =============================================================
    <Start> NAREHATE POSTAL SERVICE — TELLER
    -------------------------------------------------------------
    Room:
@@ -8,10 +9,7 @@
    Correspondence Department
 
    
-   ============================================================= */
-
-
-<!DOCTYPE html>
+   ============================================================= -->
 <html
   lang="en"
 >
@@ -371,6 +369,27 @@
         Please ask at the counter when a service is marked unavailable.
       </div>
 
+        <!-- <Start> TELLER SERVICE PANEL
+             Opens over the counter when a service is chosen. -->
+        <div
+          id="teller-panel"
+          class="teller-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="teller-panel-title"
+          hidden
+        >
+          <div class="teller-panel-card">
+            <div class="teller-panel-head">
+              <h3 id="teller-panel-title" class="teller-panel-title">Teller</h3>
+              <button type="button" id="teller-panel-close" class="teller-panel-close" aria-label="Close">×</button>
+            </div>
+            <div id="teller-panel-body" class="teller-panel-body"></div>
+          </div>
+        </div>
+        <!-- <Finish> TELLER SERVICE PANEL -->
+
+
       <!-- =====================================================
            <Finish> TELLER NOTICE
            ===================================================== -->
@@ -487,47 +506,9 @@
        ========================================================= */
 
 
-    /* =========================================================
-       <Start> TELLER SERVICE HANDLERS
-       ---------------------------------------------------------
-       Placeholder.
-
-       API/database belum disambungkan pada tahap ini.
-       ========================================================= */
-
-    const tellerServices =
-      document.querySelectorAll(
-        '[data-service]'
-      );
-
-
-    tellerServices.forEach(
-      function (button) {
-
-        button.addEventListener(
-          'click',
-          function () {
-
-            const service =
-              button.dataset.service;
-
-
-            console.log(
-              'Teller service selected:',
-              service
-            );
-
-          }
-        );
-
-      }
-    );
-
-    /* =========================================================
-       <Finish> TELLER SERVICE HANDLERS
-       ========================================================= */
-
   </script>
+
+  <script src="./teller.js"></script>
 
   <!-- =========================================================
        <Finish> TELLER JAVASCRIPT

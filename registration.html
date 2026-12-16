@@ -2784,15 +2784,8 @@ if (
           );
 
 
-        if (
-          !response.ok
-        ) {
-
-          throw new Error(
-            'Registration request failed.'
-          );
-
-        }
+        /* Errors (for example "username taken") come back as JSON
+           with an HTTP error status; the parser below reads them. */
 
 
         /* <Start> BLOCK 50 — SAFE API RESPONSE PARSER */

@@ -1,0 +1,136 @@
+/* =========================================================
+   NAREHATE POSTAL SERVICE
+   functions/api/[[path]].js
+   The API. Replaces both _worker.js (the old Cloudflare
+   proxy) and doPost/doGet in 01_Code.gs.
+
+   GET  /api/status | /api/config | /api/time | /api/version
+   POST /api   body: { action: "...", ...data }
+   ========================================================= */
+
+import { APP, ApiError, json, safeEqual } from '../_lib/util.js';
+import {
+  attachSession, destroySession, googleIdentity, loginWithPassword,
+  registerWithGoogle, registerWithPassword, requireUser, validateSession
+} from '../_lib/auth.js';
+import { getDb } from '../_lib/util.js';
+import * as post from '../_lib/correspondence.js';
+
+/* ---------------------------------------------------------
+   PUBLIC ACTIONS (no sign-in)
+   --------------------------------------------------------- */
+function publicConfig(env) {
+  return {
+    success: true,
+    appName: APP.NAME,
+    appVersion: APP.VERSION,
+    tagline: APP.TAGLINE,
+    googleClientId: env.GOOGLE_CLIENT_ID || null
+  };
+}
+
+const PUBLIC = {
+  status: async () => ({ success: true, app: APP.NAME, status: 'ONLINE', timestamp: new Date().toISOString() }),
+  config: async (env) => publicConfig(env),
+  time: async () => ({ success: true, timestamp: new Date().toISOString() }),
+  version: async () => ({ success: true, version: APP.VERSION }),
+  // Artwork now ships with the site; kept so the current frontend does not error.
+  centralofficebackground: async () => ({ success: true, url: '/assets/environments/main_office.webp' }),
+  notices: async (env) => post.getPublicNotices(env)
+};
+
+/* ---------------------------------------------------------
+   SIGN-IN ACTIONS (same names as the Apps Script router)
+   --------------------------------------------------------- */
+const AUTH = {
+  auth: async (env, p) => {
+    const identity = await googleIdentity(env, p.idToken);
+    return identity.registered ? attachSession(await getDb(env), identity) : identity;
+  },
+  user: async (env, p) => googleIdentity(env, p.idToken),
+  register: async (env, p) => attachSession(await getDb(env), await registerWithGoogle(env, p.idToken, p.data || {})),
+  credentiallogin: async (env, p) => attachSession(await getDb(env), await loginWithPassword(env, p.identifier, p.password)),
+  credentialregister: async (env, p) => attachSession(await getDb(env), await registerWithPassword(env, p.data || {})),
+  sessionvalidate: async (env, p) => validateSession(env, p.sessionToken),
+  sessionlogout: async (env, p) => destroySession(env, p.sessionToken)
+};
+
+/* ---------------------------------------------------------
+   CORRESPONDENT ACTIONS (need sessionToken)
+   --------------------------------------------------------- */
+const MEMBER = {
+  subscriptionget: (env, user) => post.getMySubscription(env, user),
+  subscriptionstart: (env, user, p) => post.startMySubscription(env, user, p),
+  subscriptioncancel: (env, user) => post.cancelMySubscription(env, user),
+  addresssave: (env, user, p) => post.saveMyAddress(env, user, p.address || {}),
+  mymail: (env, user) => post.getMyMail(env, user),
+  letterread: (env, user, p) => post.readMyLetter(env, user, p.archiveId),
+  mydispatches: (env, user) => post.getMyDispatches(env, user)
+};
+
+/* ---------------------------------------------------------
+   ADMIN ACTIONS (need the ADMIN_TOKEN secret)
+   --------------------------------------------------------- */
+const ADMIN = {
+  adminoverview: (env) => post.adminOverview(env),
+  adminissues: (env) => post.adminListIssues(env),
+  adminissuesave: (env, p) => post.adminSaveIssue(env, p.issue),
+  adminlettersave: (env, p) => post.adminSaveLetter(env, p.letter),
+  adminsubscriptions: (env) => post.adminListSubscriptions(env),
+  adminsubscriptionstatus: (env, p) => post.adminSetSubscriptionStatus(env, p.subscriptionId, p.status),
+  adminprepareissue: (env, p) => post.adminPrepareIssue(env, p.issueId),
+  adminoutbox: (env) => post.adminListOutbox(env),
+  adminsendqueued: (env, p) => post.adminSendQueued(env, p.limit),
+  admindispatches: (env) => post.adminListDispatches(env),
+  admindispatchupdate: (env, p) => post.adminUpdateDispatch(env, p.dispatch),
+  adminnoticesave: (env, p) => post.adminSaveNotice(env, p.notice)
+};
+
+function checkAdmin(env, request, payload) {
+  const expected = env.ADMIN_TOKEN;
+  if (!expected || expected.length < 16) {
+    throw new ApiError('The admin desk is locked. Set an ADMIN_TOKEN secret (16+ characters) in Cloudflare.', 503);
+  }
+  const given = request.headers.get('X-Admin-Token') || payload.adminToken || '';
+  if (!safeEqual(given, expected)) throw new ApiError('Admin token is not valid.', 401);
+}
+
+async function route(request, env, pathAction) {
+  let payload = {};
+  if (request.method === 'POST') {
+    try {
+      payload = await request.json();
+    } catch {
+      throw new ApiError('Request body must be JSON.');
+    }
+  } else if (request.method !== 'GET') {
+    throw new ApiError('Method not allowed.', 405);
+  }
+
+  const action = String(pathAction || payload.action || '').trim().toLowerCase();
+  if (!action) throw new ApiError('API action is required.');
+
+  if (PUBLIC[action]) return PUBLIC[action](env, payload);
+  if (request.method !== 'POST') throw new ApiError('Use POST for this action.', 405);
+  if (AUTH[action]) return AUTH[action](env, payload);
+  if (MEMBER[action]) return MEMBER[action](env, await requireUser(env, payload), payload);
+  if (ADMIN[action]) {
+    checkAdmin(env, request, payload);
+    return ADMIN[action](env, payload);
+  }
+  throw new ApiError('Unknown API action: ' + action, 404);
+}
+
+export async function onRequest(context) {
+  const { request, env, params } = context;
+  const segments = Array.isArray(params.path) ? params.path : (params.path ? [params.path] : []);
+  try {
+    return json(await route(request, env, segments[0]));
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return json({ success: false, error: error.message }, error.status);
+    }
+    console.error('NAREHATE API ERROR', error);
+    return json({ success: false, error: 'Internal server error.' }, 500);
+  }
+}

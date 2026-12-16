@@ -1,0 +1,89 @@
+# Narehate Postal Service
+
+*Correspondence from somewhere that never existed.*
+
+A monthly subscription letter from the fictional town of Narehate. Readers walk into the post office, sign up at the **Teller**, and every month a new issue of letters lands in their **My Mail** by email, by paper post, or both.
+
+This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Narehate DB` spreadsheet). It runs entirely on **Cloudflare Pages** at narehate-post.pages.dev:
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Website | repo root (`index.html`, `app.js`, `rooms/`, `assets/`…) | The office, the door, registration and the Teller room |
+| API | `functions/api/[[path]].js` | Sign-up, sign-in, sessions, subscriptions, letters, dispatch, admin |
+| Database | Cloudflare **D1** (binding `DB`) | Same tables as the old spreadsheet, plus sessions and an email outbox |
+| Admin desk | `/admin/` | Issues, letters, subscribers, the monthly run, paper dispatch, notices |
+| Old version | branch `legacy-apps-script-frontend` | The previous site that called Google Apps Script, saved untouched |
+
+## Deploy on Cloudflare Pages
+
+This repo is already connected to the Cloudflare Pages project **narehate-post**. The site is served from the repo root, so the build settings stay as they are (no build command, output directory = root). What the project still needs:
+
+1. **Connect the database:** Pages project → *Settings* → *Bindings* → *Add* → **D1 database** → Variable name **`DB`** → database **`narehate`**. Do it for **Production**. You don't need to create tables: the API makes them the first time it runs (the schema is also in `migrations/0001_init.sql`).
+2. **Add the settings** (*Settings* → *Variables and Secrets*):
+
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `ADMIN_TOKEN` | Secret | A long random password (16+ characters). Unlocks `/admin/`. |
+   | `GOOGLE_CLIENT_ID` | Text | Your Google OAuth Web client ID, only if you want "Sign in with Google". Add `https://narehate-post.pages.dev` to its *Authorized JavaScript origins*. |
+   | `SITE_URL` | Text | `https://narehate-post.pages.dev` (used in the monthly email) |
+3. **Redeploy** (*Deployments* → latest → *Retry deployment*) so the binding and settings are picked up.
+4. Open `https://narehate-post.pages.dev/api/status`. You should see `"status":"ONLINE"`.
+
+Every push to `main` deploys again on its own.
+
+## How the monthly letter works
+
+1. A reader signs up and picks **Subscription** at the Teller (email, post, or both; post needs an address). The subscription starts as **PENDING**.
+2. In `/admin/` → *Subscribers*, set it to **ACTIVE** (for example once they've paid). Only ACTIVE subscriptions receive letters.
+3. Each month: *Issues & letters* → create the issue (e.g. `002`), write its letters, set them to **PUBLISHED**.
+4. *Monthly run* → **Step 1 · Prepare this issue**. For every active subscriber this:
+   - puts the letters into their **My Mail** at the Teller,
+   - creates a **paper dispatch** for post/both readers (see *Paper dispatch* for the envelope list),
+   - **queues** one email per email/both reader.
+   Running it twice is safe; nothing is duplicated. **It never sends anything.**
+5. **Step 2 · Send queued emails** sends the queue in batches of 25, and only once email sending is switched on (below).
+6. Update paper letters in *Paper dispatch* (PACKED → DISPATCHED → DELIVERED, plus a tracking code). Readers see it under **Dispatch** at the Teller.
+
+## Email sending (off until you choose a service)
+
+The code is written for [Resend](https://resend.com) (free tier: 3,000 emails a month, 100 a day). To switch it on:
+
+1. Make a Resend account, add and verify a domain you own (it gives you DNS records to add).
+2. In Cloudflare Pages → *Variables and Secrets* add:
+   - `RESEND_API_KEY` (Secret)
+   - `EMAIL_FROM` (Text), e.g. `Narehate Postal Service <post@yourdomain.com>`
+   - `EMAIL_SENDING_ENABLED` (Text) = `true`
+3. Redeploy.
+
+Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `functions/_lib/mail.js` needs to change.
+
+## API
+
+`GET /api/status | config | time | version | notices` and `POST /api` with `{ "action": "...", ... }`.
+
+| Group | Actions |
+| --- | --- |
+| Public | `status`, `config`, `time`, `version`, `notices`, `centralofficebackground` |
+| Sign-in (same names as the Apps Script) | `auth`, `user`, `register`, `credentiallogin`, `credentialregister`, `sessionvalidate`, `sessionlogout` |
+| Reader (needs `sessionToken`) | `subscriptionget`, `subscriptionstart`, `subscriptioncancel`, `addresssave`, `mymail`, `letterread`, `mydispatches` |
+| Admin (needs header `X-Admin-Token`) | `adminoverview`, `adminissues`, `adminissuesave`, `adminlettersave`, `adminsubscriptions`, `adminsubscriptionstatus`, `adminprepareissue`, `adminoutbox`, `adminsendqueued`, `admindispatches`, `admindispatchupdate`, `adminnoticesave` |
+
+## What changed from the Apps Script version
+
+- No more Google Apps Script or Sheets: the API and data live on Cloudflare (faster, no redirect through `script.google.com`).
+- Passwords now use PBKDF2 with 100,000 rounds (the old version used a single SHA-256).
+- Sessions live in D1, and only a hash of each session token is stored.
+- Subscriptions, addresses, issues, letters, My Mail, dispatch, notices and the admin desk are new. In the Apps Script they were only empty sheets.
+- The old test accounts in the spreadsheet were **not** copied. Everyone signs up fresh.
+- The original Apps Script source is not in this public repo; it is kept in Rio's private `narehate` repo.
+
+## Local development (optional)
+
+```bash
+npm i -g wrangler
+cp wrangler.example.toml wrangler.toml   # then paste your D1 database id
+printf 'ADMIN_TOKEN=a-long-local-token-123\n' > .dev.vars
+wrangler pages dev
+```
+
+Don't commit `wrangler.toml` or `.dev.vars` (both are in `.gitignore`).

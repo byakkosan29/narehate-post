@@ -36,16 +36,19 @@
     room: null
   };
 
+  // <Start> ROOM REGISTRY (the seven confirmed rooms; Staff Room is not public)
+  // Teller answers "Where is my correspondence, and what can I do?"
+  // Central Dispatch answers "What is happening to correspondence inside Narehate?"
+  // Staff Room stays out of the lobby on purpose: it must be locked on the server, not hidden here.
   const ROOMS = {
-    map:          { title: 'Map Room',            dept: 'Cartography Department',      desc: 'Routes, places and roads that may or may not exist.' },
-    teller:       { title: 'Teller',              dept: 'Correspondence Department',   desc: 'Where letters are received, registered and dispatched.', path: '/rooms/teller/teller.html' },
-    archives:     { title: 'Archives',            dept: 'Archive Department',          desc: 'Records of correspondence, events and places from another time.' },
-    notices:      { title: 'Notice Board',        dept: 'Public Information',          desc: 'Announcements, warnings, schedules and ordinary public notices.', art: '/assets/environments/NOTIFICATION.webp' },
-    museum:       { title: 'Postal Museum',       dept: 'Heritage Department',         desc: 'Stamps, seals and objects from the long history of the service.' },
-    dispatch:     { title: 'Central Dispatch',    dept: 'Central Dispatch Desk',       desc: 'The working desk where correspondence passes through the office.', art: '/assets/environments/DISPATCH.webp' },
-    'dead-letter':{ title: 'Dead Letter Office',  dept: 'Undeliverable Correspondence', desc: 'Letters whose destination could not be found.' },
-    portal:       { title: 'Correspondent Portal', dept: 'Correspondent Registry',     desc: 'Your personal correspondence record and subscription.', alias: 'teller' }
+    map:          { title: 'Map Room',          dept: 'Cartography Department',    desc: 'Places, routes and destinations, some of them hard to reach.' },
+    teller:       { title: 'Teller',            dept: 'Correspondence Department', desc: 'Your mail, your subscription, and letters to send.', path: '/rooms/teller/teller.html' },
+    archives:     { title: 'Archives',          dept: 'Archive Department',        desc: 'Historical documents and old correspondence.' },
+    notices:      { title: 'Notice Board',      dept: 'Public Information',        desc: 'Public announcements from the institution.', art: '/assets/environments/NOTIFICATION.webp' },
+    museum:       { title: 'Museum',            dept: 'Collections Department',    desc: 'Artifacts, objects and remnants left in the post.' },
+    dispatch:     { title: 'Central Dispatch',  dept: 'Central Dispatch Desk',     desc: 'What happens to correspondence once it enters Narehate.', art: '/assets/environments/DISPATCH.webp' }
   };
+  // <Finish> ROOM REGISTRY
 
   /* ---------------- API ---------------- */
   async function api(action, data, method) {

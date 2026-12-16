@@ -30,7 +30,12 @@ function publicConfig(env) {
 }
 
 const PUBLIC = {
-  status: async () => ({ success: true, app: APP.NAME, status: 'ONLINE', timestamp: new Date().toISOString() }),
+  status: async (env) => {
+    // Touching the database here also creates the tables on first run.
+    let database = 'CONNECTED';
+    try { await getDb(env); } catch (e) { database = 'NOT CONNECTED: ' + (e.message || e); }
+    return { success: true, app: APP.NAME, status: 'ONLINE', database, timestamp: new Date().toISOString() };
+  },
   config: async (env) => publicConfig(env),
   time: async () => ({ success: true, timestamp: new Date().toISOString() }),
   version: async () => ({ success: true, version: APP.VERSION }),

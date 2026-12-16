@@ -3801,7 +3801,44 @@ async function initializeApplication() {
     );
 
 
-    await initializeGoogleIdentity();
+    /*
+     * Google sign-in is optional. Without a
+     * GOOGLE_CLIENT_ID (or if Google's script
+     * is blocked), the gate still works with
+     * username + password.
+     */
+    try {
+
+      await initializeGoogleIdentity();
+
+    } catch (
+      googleError
+    ) {
+
+      console.warn(
+        '[NAREHATE] Google sign-in unavailable:',
+        googleError.message
+      );
+
+      const googleContainer =
+        document.getElementById(
+          'google-signin-container'
+        );
+
+      if (googleContainer) {
+        googleContainer.style.display = 'none';
+      }
+
+      const googleDivider =
+        document.querySelector(
+          '.gate-authentication-divider'
+        );
+
+      if (googleDivider) {
+        googleDivider.style.display = 'none';
+      }
+
+    }
 
 
     /* -----------------------------------------

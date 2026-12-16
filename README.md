@@ -14,6 +14,15 @@ This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Nare
 | Admin desk | `/admin/` | Issues, letters, subscribers, the monthly run, paper dispatch, notices |
 | Old version | branch `legacy-apps-script-frontend` | The previous site that called Google Apps Script, saved untouched |
 
+## Databases: live and preview
+
+`wrangler.toml` connects the database for you:
+
+- **Live site** (branch `main`, narehate-post.pages.dev) uses the D1 database **narehate**.
+- **Previews** (any other branch, e.g. redesign.narehate-post.pages.dev) use the empty test database **narehate-preview**, so testing never touches live data.
+
+While `wrangler.toml` is in the repo, Cloudflare takes bindings and plain-text variables from it, not from the dashboard. Secrets such as `ADMIN_TOKEN` stay in the dashboard and are set separately for Production and Preview. If you add plain-text variables (like `GOOGLE_CLIENT_ID`), put them in `wrangler.toml` under `[vars]` and `[env.preview.vars]`.
+
 ## Deploy on Cloudflare Pages
 
 This repo is already connected to the Cloudflare Pages project **narehate-post**. The site is served from the repo root, so the build settings stay as they are (no build command, output directory = root). What the project still needs:
@@ -81,9 +90,8 @@ Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `f
 
 ```bash
 npm i -g wrangler
-cp wrangler.example.toml wrangler.toml   # then paste your D1 database id
 printf 'ADMIN_TOKEN=a-long-local-token-123\n' > .dev.vars
 wrangler pages dev
 ```
 
-Don't commit `wrangler.toml` or `.dev.vars` (both are in `.gitignore`).
+Don't commit `.dev.vars` (it is in `.gitignore`).

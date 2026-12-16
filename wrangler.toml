@@ -1,0 +1,23 @@
+# Cloudflare Pages config for narehate-post (narehate-post.pages.dev).
+# While this file is in the repo, Cloudflare uses it for bindings instead of
+# the dashboard. Secrets (ADMIN_TOKEN, RESEND_API_KEY) stay in the dashboard.
+# Plain-text variables (GOOGLE_CLIENT_ID, SITE_URL, EMAIL_*) must be listed
+# here under [vars] / [env.preview.vars], or they are ignored.
+name = "narehate-post"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
+
+# Production (narehate-post.pages.dev): the live database.
+[[d1_databases]]
+binding = "DB"
+database_name = "narehate"
+database_id = "207e93a8-0718-4006-8612-1a4a46ba8130"
+migrations_dir = "migrations"
+
+# Preview deployments (every branch except main, e.g. redesign.narehate-post.pages.dev):
+# a separate empty test database, so tests never touch live data.
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "narehate-preview"
+database_id = "0223e5d8-628e-4818-8426-8234f45045b0"
+migrations_dir = "migrations"

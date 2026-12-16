@@ -585,6 +585,32 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 }
 
 /* ---------------- REDUCED MOTION ---------------- */
+/* <Start> KEYBOARD AWARE FORMS */
+/* phones: the login paper sits higher, the door dims behind it */
+@media (max-width: 700px) {
+  .gate-card { bottom: max(9dvh, 24px); transition: transform 0.85s var(--ease-out), opacity 0.4s ease, bottom 0.25s ease; }
+  #scene-street .rig { transition: transform 0.9s var(--ease-out), filter 0.4s ease; }
+  #scene-street.is-card .rig { filter: brightness(0.62); }
+}
+/* keyboard open: the whole form (fields and button) stays above the keyboard */
+body.keyboard-open .gate-card { bottom: calc(var(--kb, 0px) + 8px); }
+body.keyboard-open #gate-card .card-paper {
+  max-height: calc(var(--vvh, 100dvh) - 16px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 18px 8px;
+}
+body.keyboard-open #gate-card .card-seal,
+body.keyboard-open #gate-card .card-eyebrow { display: none; }
+body.keyboard-open #gate-card .card-title { font-size: 20px; margin: 0 0 8px; }
+body.keyboard-open #gate-card .card-close { top: 6px; right: 8px; }
+body.keyboard-open #gate-card .ink-field { margin-bottom: 8px; }
+body.keyboard-open #gate-card .wax-button { margin: 2px 0 6px; padding: 12px 14px; }
+body.keyboard-open #gate-card .card-status { min-height: 0; margin: 2px 0; }
+body.keyboard-open #scene-street .rig { filter: brightness(0.45) blur(3px); }
+/* registration sheet: centre it in what is still visible */
+body.keyboard-open .sheet.is-paper { top: calc(var(--vvtop, 0px) + var(--vvh, 100dvh) / 2); }
+body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100dvh) - 20px); }
+/* <Finish> KEYBOARD AWARE FORMS */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
   .scene { transition: opacity 0.35s ease !important; }

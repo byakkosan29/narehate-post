@@ -439,6 +439,47 @@
   }
   // <Finish> HAPTICS
 
+  // <Start> KEYBOARD AWARE FORMS
+  // Phones: when the keyboard opens, measure what is still visible and keep the paper above it.
+  (function keyboardAware() {
+    const root = document.documentElement;
+    const isField = (el) => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    let tallest = 0, lastWidth = innerWidth;
+    function measure() {
+      const vv = window.visualViewport;
+      const h = vv ? vv.height : innerHeight;
+      const top = vv ? vv.offsetTop : 0;
+      if (innerWidth !== lastWidth) { tallest = 0; lastWidth = innerWidth; }
+      tallest = Math.max(tallest, h);
+      const open = !finePointer.matches && isField(document.activeElement) && h < tallest * 0.8;
+      root.style.setProperty('--vvh', Math.round(h) + 'px');
+      root.style.setProperty('--vvtop', Math.round(top) + 'px');
+      root.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - h - top)) + 'px');
+      document.body.classList.toggle('keyboard-open', open);
+    }
+    function revealField(field) {
+      const box = field.closest('.card-paper, .sheet-form');
+      if (!box) return;
+      const f = field.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (f.top < b.top + 12 || f.bottom > b.bottom - 12) {
+        box.scrollTop += (f.top - b.top) - (b.height - f.height) / 2;
+      }
+    }
+    if (window.visualViewport) {
+      visualViewport.addEventListener('resize', measure);
+      visualViewport.addEventListener('scroll', measure);
+    }
+    addEventListener('resize', measure);
+    document.addEventListener('focusin', (e) => {
+      if (!isField(e.target)) return;
+      measure();
+      setTimeout(() => { measure(); revealField(e.target); }, 350);
+    });
+    document.addEventListener('focusout', () => setTimeout(measure, 120));
+    measure();
+  })();
+  // <Finish> KEYBOARD AWARE FORMS
+
   addEventListener('resize', () => {
     if (state.scene === 'lobby') setupPan();
     if (state.scene === 'desk') chooseSheetMode();

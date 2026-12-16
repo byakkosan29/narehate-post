@@ -8,7 +8,7 @@ This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Nare
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Website | repo root (`index.html`, `app.js`, `rooms/`, `assets/`…) | The office, the door, registration and the Teller room |
+| Website | repo root (`index.html`, `world.js`, `world.css`, `rooms/`, `assets/`…) | The office, the door, registration and the Teller room |
 | API | `functions/api/[[path]].js` | Sign-up, sign-in, sessions, subscriptions, letters, dispatch, admin |
 | Database | Cloudflare **D1** (binding `DB`) | Same tables as the old spreadsheet, plus sessions and an email outbox |
 | Admin desk | `/admin/` | Issues, letters, subscribers, the monthly run, paper dispatch, notices |

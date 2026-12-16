@@ -1,0 +1,937 @@
+/* =========================================================
+   NAREHATE POSTAL SERVICE
+   world.js — how the world moves.
+
+   street  : the front door. The login card comes out of the
+             letter slot; the doors swing open into the lobby.
+   desk    : the registration sheet slides onto the desk and is
+             stamped when accepted.
+   lobby   : Central Office. Glowing spots lead to the rooms.
+   room    : the camera walks into the spot that was chosen.
+
+   Talks to the same /api as before. The session is kept in
+   localStorage under NAREHATE_SESSION, which the Teller room
+   reads too.
+   ========================================================= */
+
+(function () {
+  'use strict';
+
+  /* ---------------- basics ---------------- */
+  const $ = (id) => document.getElementById(id);
+  const body = document.body;
+  const SESSION_KEY = 'NAREHATE_SESSION';
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  const calm = () => reduceMotion.matches;
+  const wait = (ms) => (calm() ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
+  const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+  const state = {
+    scene: null,
+    user: null,
+    config: {},
+    busy: false,
+    google: null,       // { idToken, profile } while registering with Google
+    room: null
+  };
+
+  const ROOMS = {
+    map:          { title: 'Map Room',            dept: 'Cartography Department',      desc: 'Routes, places and roads that may or may not exist.' },
+    teller:       { title: 'Teller',              dept: 'Correspondence Department',   desc: 'Where letters are received, registered and dispatched.', path: '/rooms/teller/teller.html' },
+    archives:     { title: 'Archives',            dept: 'Archive Department',          desc: 'Records of correspondence, events and places from another time.' },
+    notices:      { title: 'Notice Board',        dept: 'Public Information',          desc: 'Announcements, warnings, schedules and ordinary public notices.', art: '/assets/environments/NOTIFICATION.webp' },
+    museum:       { title: 'Postal Museum',       dept: 'Heritage Department',         desc: 'Stamps, seals and objects from the long history of the service.' },
+    dispatch:     { title: 'Central Dispatch',    dept: 'Central Dispatch Desk',       desc: 'The working desk where correspondence passes through the office.', art: '/assets/environments/DISPATCH.webp' },
+    'dead-letter':{ title: 'Dead Letter Office',  dept: 'Undeliverable Correspondence', desc: 'Letters whose destination could not be found.' },
+    portal:       { title: 'Correspondent Portal', dept: 'Correspondent Registry',     desc: 'Your personal correspondence record and subscription.', alias: 'teller' }
+  };
+
+  /* ---------------- API ---------------- */
+  async function api(action, data, method) {
+    let response;
+    try {
+      response = method === 'GET'
+        ? await fetch('/api/' + encodeURIComponent(action), { headers: { Accept: 'application/json' } })
+        : await fetch('/api', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify(Object.assign({ action: action }, data || {}))
+          });
+    } catch (error) {
+      throw new Error('The post office could not be reached. Check your connection.');
+    }
+    let result = null;
+    try { result = await response.json(); } catch (error) { /* below */ }
+    if (!result) throw new Error('The post office gave no answer.');
+    if (!response.ok || result.success === false) {
+      const err = new Error(result.error || 'The clerk could not complete that.');
+      err.result = result;
+      throw err;
+    }
+    return result;
+  }
+
+  /* ---------------- session ---------------- */
+  function readSession() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (saved && saved.sessionToken && (!saved.expiresAt || Number(saved.expiresAt) > Date.now())) return saved;
+    } catch (error) { /* ignore */ }
+    return null;
+  }
+  function saveSession(result) {
+    if (!result || !result.sessionToken) return;
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ sessionToken: result.sessionToken, expiresAt: result.expiresAt || null }));
+  }
+  function clearSession() { localStorage.removeItem(SESSION_KEY); }
+
+  function displayName(user) {
+    if (!user) return 'correspondent';
+    const name = String(user.NAME || user.name || '').trim();
+    return (name.split(/\s+/)[0] || user.USERNAME || user.username || 'correspondent');
+  }
+
+  /* ---------------- time of day ---------------- */
+  function applyTimeOfDay() {
+    const h = new Date().getHours();
+    const tod = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'golden' : 'night';
+    body.classList.remove('tod-dawn', 'tod-day', 'tod-golden', 'tod-night');
+    body.classList.add('tod-' + tod);
+  }
+
+  function addAtmosphere() {
+    document.querySelectorAll('.scene').forEach((scene) => {
+      if (scene.id === 'scene-room') return;
+      const host = scene.querySelector('.camera') || scene;
+      const before = scene.querySelector('.camera') ? null : scene.firstElementChild;
+      ['atmos-tint', 'atmos-vignette'].forEach((cls) => {
+        const layer = document.createElement('div');
+        layer.className = cls;
+        layer.setAttribute('aria-hidden', 'true');
+        // On the desk and in rooms the light sits under the paper, not over it.
+        if (before && before.nextSibling) host.insertBefore(layer, before.nextSibling); else host.appendChild(layer);
+      });
+    });
+  }
+
+  /* ---------------- dust in the air ---------------- */
+  const dust = (function () {
+    const canvas = $('dust');
+    const ctx = canvas.getContext('2d');
+    let motes = [];
+    let running = false;
+    let raf = 0;
+    let w = 0, h = 0, dpr = 1;
+
+    function size() {
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      w = canvas.width = Math.round(innerWidth * dpr);
+      h = canvas.height = Math.round(innerHeight * dpr);
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+    }
+    function seed() {
+      const count = innerWidth < 760 ? 22 : 46;
+      motes = Array.from({ length: count }, () => mote(true));
+    }
+    function mote(anywhere) {
+      return {
+        x: Math.random() * w,
+        y: anywhere ? Math.random() * h : h + 10,
+        r: (Math.random() * 1.4 + 0.4) * dpr,
+        vx: (Math.random() - 0.5) * 0.12 * dpr,
+        vy: -(Math.random() * 0.16 + 0.04) * dpr,
+        a: Math.random() * 0.4 + 0.15,
+        t: Math.random() * Math.PI * 2
+      };
+    }
+    function frame() {
+      ctx.clearRect(0, 0, w, h);
+      for (const m of motes) {
+        m.t += 0.01;
+        m.x += m.vx + Math.sin(m.t) * 0.08 * dpr;
+        m.y += m.vy;
+        if (m.y < -10 || m.x < -10 || m.x > w + 10) Object.assign(m, mote(false));
+        const twinkle = 0.65 + Math.sin(m.t * 2.3) * 0.35;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255, 226, 180,' + (m.a * twinkle).toFixed(3) + ')';
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function start() {
+      if (running || calm() || document.hidden) return;
+      running = true;
+      raf = requestAnimationFrame(frame);
+    }
+    function stop() {
+      running = false;
+      cancelAnimationFrame(raf);
+      ctx.clearRect(0, 0, w, h);
+    }
+    size(); seed();
+    addEventListener('resize', () => { size(); seed(); });
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    reduceMotion.addEventListener && reduceMotion.addEventListener('change', () => (calm() ? stop() : start()));
+    return { start, stop };
+  })();
+
+  /* ---------------- scenes ---------------- */
+  const scenes = {
+    street: $('scene-street'),
+    desk: $('scene-desk'),
+    lobby: $('scene-lobby'),
+    room: $('scene-room')
+  };
+
+  function camera(sceneName) { return scenes[sceneName] && scenes[sceneName].querySelector('.camera'); }
+
+  /* Point the camera of a scene at (x%, y%) of the screen and set zoom, blur and light. */
+  function aim(sceneName, opts) {
+    const cam = camera(sceneName);
+    if (!cam) return;
+    if (opts.instant) cam.classList.add('is-instant');
+    const set = (k, v) => (v === undefined ? null : cam.style.setProperty(k, v));
+    set('--cx', opts.x !== undefined ? opts.x + '%' : undefined);
+    set('--cy', opts.y !== undefined ? opts.y + '%' : undefined);
+    set('--cs', opts.scale);
+    set('--cb', opts.blur !== undefined ? opts.blur + 'px' : undefined);
+    set('--cl', opts.light);
+    set('--ct', opts.time !== undefined ? opts.time + 's' : undefined);
+    if (opts.instant) { void cam.offsetWidth; cam.classList.remove('is-instant'); }
+  }
+  function resetCamera(sceneName, instant) {
+    aim(sceneName, { x: 50, y: 50, scale: 1, blur: 0, light: 1, time: 1.2, instant: instant });
+  }
+
+  /* Where an element sits on screen, in % of the viewport. */
+  function centerOf(el) {
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(100, ((r.left + r.width / 2) / innerWidth) * 100)),
+      y: Math.max(0, Math.min(100, ((r.top + r.height / 2) / innerHeight) * 100))
+    };
+  }
+
+  function show(name) {
+    if (state.scene === name) return;
+    const prev = state.scene && scenes[state.scene];
+    if (prev) {
+      prev.classList.add('is-leaving');
+      prev.classList.remove('is-active');
+      setTimeout(() => prev.classList.remove('is-leaving'), 950);
+    }
+    scenes[name].classList.add('is-active');
+    state.scene = name;
+    resetParallax();
+    if (name === 'lobby') setupPan();
+  }
+
+  async function flash(on, opts) {
+    const el = $('flash');
+    opts = opts || {};
+    el.classList.toggle('is-dark', !!opts.dark);
+    el.style.setProperty('--ft', (opts.time || 0.8) + 's');
+    if (opts.at) { el.style.setProperty('--fx', opts.at.x + '%'); el.style.setProperty('--fy', opts.at.y + '%'); }
+    el.classList.toggle('is-on', on);
+    await wait((opts.time || 0.8) * 1000);
+  }
+
+  /* ---------------- routing ---------------- */
+  function route(hash, replace) {
+    const url = location.pathname + location.search + hash;
+    if (location.hash === hash) return;
+    if (replace) history.replaceState(null, '', url); else history.pushState(null, '', url);
+  }
+
+  addEventListener('popstate', () => {
+    if (state.busy) return;
+    const h = location.hash;
+    if (h.startsWith('#room=') && state.user) return enterRoom(h.slice(6), { fromHistory: true });
+    if (h === '#lobby' && state.user) {
+      if (state.scene === 'room') return leaveRoom({ fromHistory: true });
+      return;
+    }
+    if (h === '#register' && !state.user) return openRegistration({ fromHistory: true });
+    if (state.scene === 'desk') return closeRegistration({ fromHistory: true });
+    if (state.scene === 'room' && state.user) return leaveRoom({ fromHistory: true });
+  });
+
+  /* ---------------- parallax & pan ---------------- */
+  let pointer = { x: 0, y: 0 };
+  let pan = { value: 0, max: 0 };
+
+  function activeRig() { return state.scene && scenes[state.scene].querySelector('.rig'); }
+
+  function applyRig() {
+    const rig = activeRig();
+    if (!rig) return;
+    rig.style.setProperty('--px', (pointer.x * -14).toFixed(2) + 'px');
+    rig.style.setProperty('--py', (pointer.y * -9).toFixed(2) + 'px');
+    rig.style.setProperty('--pan', pan.value.toFixed(1) + 'px');
+  }
+  function resetParallax() {
+    pointer = { x: 0, y: 0 };
+    document.querySelectorAll('.rig').forEach((r) => { r.style.setProperty('--px', '0px'); r.style.setProperty('--py', '0px'); });
+    applyRig();
+  }
+
+  if (finePointer.matches) {
+    addEventListener('pointermove', (e) => {
+      if (calm()) return;
+      pointer.x = (e.clientX / innerWidth - 0.5) * 2;
+      pointer.y = (e.clientY / innerHeight - 0.5) * 2;
+      applyRig();
+    }, { passive: true });
+  } else if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+    // Android and others: gentle tilt without asking for anything.
+    addEventListener('deviceorientation', (e) => {
+      if (calm() || e.gamma === null) return;
+      pointer.x = Math.max(-1, Math.min(1, e.gamma / 25));
+      pointer.y = Math.max(-1, Math.min(1, (e.beta - 45) / 25));
+      applyRig();
+    }, { passive: true });
+  }
+
+  /* On phones the lobby picture is wider than the screen: drag to look around. */
+  function setupPan() {
+    const stageW = Math.max(innerWidth, innerHeight * 16 / 9);
+    const scaled = stageW * 1.05;
+    pan.max = Math.max(0, (scaled - innerWidth) / 2);
+    if (pan.max > 4) {
+      // start looking at the dispatch desk, a little left of centre
+      pan.value = clampPan((0.5 - 0.455) * scaled);
+      const hint = $('lobby-hint');
+      if (!sessionStorage.getItem('narehate-pan-hint')) {
+        hint.classList.add('is-shown');
+        setTimeout(() => hint.classList.remove('is-shown'), 3200);
+        sessionStorage.setItem('narehate-pan-hint', '1');
+      }
+    } else {
+      pan.value = 0;
+    }
+    applyRig();
+  }
+  function clampPan(v) { return Math.max(-pan.max, Math.min(pan.max, v)); }
+
+  (function lobbyDrag() {
+    const scene = scenes.lobby;
+    let start = null;
+    let moved = false;
+    scene.addEventListener('pointerdown', (e) => {
+      if (pan.max <= 4 || e.button > 0) return;
+      if (e.target.closest('.lobby-header, .directory')) return;
+      start = { x: e.clientX, pan: pan.value, id: e.pointerId };
+      moved = false;
+    });
+    scene.addEventListener('pointermove', (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const dx = e.clientX - start.x;
+      if (!moved && Math.abs(dx) > 8) {
+        moved = true;
+        scene.querySelector('.rig').classList.add('is-dragging');
+      }
+      if (moved) { pan.value = clampPan(start.pan + dx); applyRig(); }
+    });
+    const end = () => {
+      if (!start) return;
+      start = null;
+      scene.querySelector('.rig').classList.remove('is-dragging');
+      if (moved) setTimeout(() => { moved = false; }, 0);
+    };
+    scene.addEventListener('pointerup', end);
+    scene.addEventListener('pointercancel', end);
+    // a drag is not a click on a spot
+    scene.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
+
+  addEventListener('resize', () => {
+    if (state.scene === 'lobby') setupPan();
+    if (state.scene === 'desk') chooseSheetMode();
+  });
+
+  /* ---------------- street: the door ---------------- */
+  function setDoorHint() {
+    $('door-hint-text').textContent = state.user
+      ? 'Welcome back, ' + displayName(state.user) + ' — enter'
+      : 'Approach the door';
+    $('door-button').setAttribute('aria-label', state.user ? 'Enter the post office' : 'Approach the door and present your credentials');
+  }
+
+  $('door-button').addEventListener('click', () => {
+    if (state.busy) return;
+    if (state.user) return enterBuilding();
+    openCard();
+  });
+
+  async function openCard() {
+    const card = $('gate-card');
+    if (!card.hidden && card.classList.contains('is-out')) return;
+    card.classList.remove('is-tucking', 'is-admitted');
+    card.hidden = false;
+    scenes.street.classList.add('is-card', 'is-ajar');
+    aim('street', { x: 50, y: 56, scale: 1.06, time: 1.4 });
+    await nextFrame();
+    card.classList.add('is-out');
+    setTimeout(() => $('login-identifier').focus({ preventScroll: true }), calm() ? 0 : 650);
+  }
+
+  async function closeCard() {
+    const card = $('gate-card');
+    if (card.hidden) return;
+    card.classList.remove('is-out');
+    card.classList.add('is-tucking');
+    scenes.street.classList.remove('is-card', 'is-ajar');
+    resetCamera('street');
+    await wait(650);
+    card.hidden = true;
+    card.classList.remove('is-tucking');
+  }
+
+  $('card-close').addEventListener('click', closeCard);
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (state.scene === 'street') closeCard();
+    else if (state.scene === 'room') leaveRoom();
+    else if (state.scene === 'desk') closeRegistration();
+    else if (state.scene === 'lobby') toggleDirectory(false);
+  });
+
+  function setStatus(el, text, calmTone) {
+    el.textContent = text || '';
+    el.classList.toggle('is-calm', !!calmTone);
+  }
+
+  $('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.busy) return;
+    const identifier = $('login-identifier').value.trim();
+    const password = $('login-password').value;
+    const status = $('login-status');
+    let walkIn = false;
+    if (!identifier) return setStatus(status, 'Write your username, email or phone first.');
+    if (!password) return setStatus(status, 'The password line is still empty.');
+    state.busy = true;
+    $('login-submit').disabled = true;
+    setStatus(status, 'The clerk is checking the registry…', true);
+    try {
+      const result = await api('credentiallogin', { identifier: identifier, password: password });
+      if (result.needsRegistration) {
+        setStatus(status, 'No registry entry under that name. The clerk is bringing a form.', true);
+        await wait(1100);
+        await closeCard();
+        state.busy = false;
+        openRegistration({ prefill: identifier });
+        return;
+      }
+      saveSession(result);
+      state.user = result.user;
+      $('login-password').value = '';
+      setStatus(status, 'Admitted.', true);
+      $('gate-card').classList.add('is-admitted');
+      await wait(750);
+      await closeCard();
+      walkIn = true;
+    } catch (error) {
+      setStatus(status, error.message);
+    } finally {
+      state.busy = false;
+      $('login-submit').disabled = false;
+    }
+    if (walkIn) enterBuilding();
+  });
+
+  $('to-register').addEventListener('click', async () => {
+    const id = $('login-identifier').value.trim();
+    await closeCard();
+    openRegistration({ prefill: id });
+  });
+
+  /* The walk in: doors swing open, the camera moves through, warm light, lobby. */
+  async function enterBuilding() {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      setGreeting();
+      const door = centerOf($('door-button'));
+      if (state.scene !== 'street') { show('street'); await wait(500); }
+      scenes.street.classList.remove('is-ajar');
+      scenes.street.classList.add('is-open');
+      await wait(650);
+      aim('street', { x: door.x, y: door.y, scale: 3.1, time: 1.5, light: 1.15 });
+      await wait(900);
+      await flash(true, { time: 0.6, at: door });
+      // lobby waits slightly too close, then settles back
+      aim('lobby', { x: 50, y: 52, scale: 1.18, blur: 6, light: 1.3, instant: true });
+      show('lobby');
+      route('#lobby');
+      await wait(60);
+      flash(false, { time: 1.1 });
+      resetCamera('lobby');
+      hintSpots();
+      // the street quietly resets behind us
+      setTimeout(() => {
+        scenes.street.classList.remove('is-open');
+        resetCamera('street', true);
+      }, 1200);
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  /* ---------------- desk: registration ---------------- */
+  function chooseSheetMode() {
+    const art = innerWidth >= 760 && innerWidth > innerHeight * 1.15;
+    const sheet = $('sheet');
+    sheet.classList.toggle('is-art', art);
+    sheet.classList.toggle('is-paper', !art);
+  }
+
+  async function openRegistration(opts) {
+    opts = opts || {};
+    if (state.busy) return;
+    chooseSheetMode();
+    const form = $('register-form');
+    const googleMode = !!state.google;
+    $('reg-password-field').hidden = googleMode;
+    $('reg-email-field').hidden = googleMode;
+    $('reg-password').required = !googleMode;
+    $('reg-email').required = !googleMode;
+    if (googleMode && state.google.profile) {
+      if (!$('reg-name').value) $('reg-name').value = state.google.profile.name || '';
+    }
+    if (opts.prefill) {
+      if (opts.prefill.includes('@')) { if (!$('reg-email').value) $('reg-email').value = opts.prefill; }
+      else if (/^[a-z0-9_.]{3,24}$/i.test(opts.prefill) && !$('reg-username').value) $('reg-username').value = opts.prefill.toLowerCase();
+    }
+    $('reg-dob').max = new Date().toISOString().slice(0, 10);
+    setStatus($('reg-status'), '');
+    $('stamp').classList.remove('is-down');
+    scenes.desk.classList.remove('is-sheet-in', 'is-sheet-away');
+    show('desk');
+    if (!opts.fromHistory) route('#register');
+    await wait(120);
+    await nextFrame();
+    scenes.desk.classList.add('is-sheet-in');
+    setTimeout(() => {
+      const first = Array.from(form.querySelectorAll('input, select')).find((el) => !el.closest('[hidden]') && !el.value);
+      if (first && finePointer.matches) first.focus({ preventScroll: true });
+    }, calm() ? 0 : 900);
+  }
+
+  async function closeRegistration(opts) {
+    opts = opts || {};
+    scenes.desk.classList.remove('is-sheet-in');
+    await wait(500);
+    state.google = null;
+    show('street');
+    if (!opts.fromHistory) route('#street');
+  }
+  $('desk-back').addEventListener('click', () => closeRegistration());
+
+  function validateRegistration(data, googleMode) {
+    if (!data.name) return ['reg-name', 'Please write your name on the form.'];
+    if (!/^[a-z0-9_.]{3,24}$/.test(data.username)) return ['reg-username', 'Username: 3 to 24 lowercase letters, numbers, dots or underscores.'];
+    if (!googleMode) {
+      if (!data.password || data.password.length < 8) return ['reg-password', 'The password needs at least 8 characters.'];
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return ['reg-email', 'That email address does not look complete.'];
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data.dob)) return ['reg-dob', 'Please fill in your date of birth.'];
+    const dob = new Date(data.dob + 'T00:00:00');
+    const age = (Date.now() - dob.getTime()) / (365.25 * 864e5);
+    if (isNaN(age) || age < 0 || age > 120) return ['reg-dob', 'That date of birth cannot be right.'];
+    if (!data.gender) return ['reg-gender', 'Please choose an option for gender.'];
+    return null;
+  }
+
+  $('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (state.busy) return;
+    const googleMode = !!state.google;
+    const data = {
+      name: $('reg-name').value.trim(),
+      username: $('reg-username').value.trim().toLowerCase(),
+      password: $('reg-password').value,
+      email: $('reg-email').value.trim().toLowerCase(),
+      dob: $('reg-dob').value,
+      gender: $('reg-gender').value,
+      hobbies: $('reg-hobbies').value.trim(),
+      occupation: $('reg-occupation').value.trim()
+    };
+    const status = $('reg-status');
+    let walkIn = false;
+    const problem = validateRegistration(data, googleMode);
+    if (problem) {
+      setStatus(status, problem[1]);
+      $(problem[0]).focus({ preventScroll: true });
+      return;
+    }
+    state.busy = true;
+    $('reg-submit').disabled = true;
+    setStatus(status, 'The clerk is entering you in the registry…', true);
+    try {
+      let result;
+      if (googleMode) {
+        delete data.password; delete data.email;
+        result = await api('register', { idToken: state.google.idToken, data: data });
+      } else {
+        result = await api('credentialregister', { data: data });
+      }
+      saveSession(result);
+      state.user = result.user;
+      state.google = null;
+      $('reg-password').value = '';
+      setStatus(status, '');
+      $('stamp-date').textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      $('stamp').classList.add('is-down');
+      scenes.desk.classList.add('is-thump');
+      await wait(1100);
+      scenes.desk.classList.remove('is-thump');
+      scenes.desk.classList.add('is-sheet-away');
+      await wait(750);
+      $('register-form').reset();
+      setDoorHint();
+      show('street');
+      route('#street', true);
+      await wait(700);
+      walkIn = true;
+    } catch (error) {
+      setStatus(status, error.message);
+    } finally {
+      state.busy = false;
+      $('reg-submit').disabled = false;
+    }
+    if (walkIn) enterBuilding();
+  });
+
+  /* ---------------- Google sign-in (only when a client ID is set) ---------------- */
+  function setupGoogle() {
+    const clientId = state.config.googleClientId;
+    const holder = $('google-signin');
+    if (!clientId) { holder.hidden = true; return; }
+    let tries = 0;
+    (function init() {
+      if (!(window.google && google.accounts && google.accounts.id)) {
+        if (++tries < 40) setTimeout(init, 250);
+        return;
+      }
+      google.accounts.id.initialize({ client_id: clientId, callback: onGoogleCredential });
+      holder.hidden = false;
+      google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', width: 280 });
+    })();
+  }
+
+  async function onGoogleCredential(response) {
+    const status = $('login-status');
+    if (!response || !response.credential) return;
+    setStatus(status, 'Checking your Google seal…', true);
+    try {
+      const result = await api('auth', { idToken: response.credential });
+      if (result.registered && result.sessionToken) {
+        saveSession(result);
+        state.user = result.user;
+        $('gate-card').classList.add('is-admitted');
+        await wait(700);
+        await closeCard();
+        enterBuilding();
+      } else {
+        state.google = { idToken: response.credential, profile: result.google || null };
+        setStatus(status, 'First visit. The clerk is bringing a form.', true);
+        await wait(900);
+        await closeCard();
+        openRegistration();
+      }
+    } catch (error) {
+      setStatus(status, error.message);
+    }
+  }
+
+  /* ---------------- lobby ---------------- */
+  function setGreeting() {
+    $('lobby-greeting').textContent = 'Welcome, ' + displayName(state.user);
+  }
+
+  function hintSpots() {
+    if (calm()) return;
+    const spots = Array.from(document.querySelectorAll('.hotspot'));
+    spots.forEach((spot, i) => {
+      setTimeout(() => spot.classList.add('is-hinted'), 1300 + i * 170);
+      setTimeout(() => spot.classList.remove('is-hinted'), 1300 + i * 170 + 900);
+    });
+  }
+
+  document.querySelectorAll('.hotspot').forEach((spot) => {
+    spot.setAttribute('aria-label', ROOMS[spot.dataset.room].title + ' — ' + ROOMS[spot.dataset.room].desc);
+    spot.addEventListener('click', () => enterRoom(spot.dataset.room, { from: spot }));
+  });
+
+  (function buildDirectory() {
+    const list = $('directory-list');
+    Object.keys(ROOMS).forEach((key) => {
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = ROOMS[key].title;
+      btn.addEventListener('click', () => { toggleDirectory(false); enterRoom(key); });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+  })();
+
+  function toggleDirectory(open) {
+    const list = $('directory-list');
+    const want = open === undefined ? list.hidden : open;
+    list.hidden = !want;
+    $('directory-toggle').setAttribute('aria-expanded', String(want));
+  }
+  $('directory-toggle').addEventListener('click', () => toggleDirectory());
+  document.addEventListener('click', (e) => { if (!e.target.closest('.directory')) toggleDirectory(false); });
+
+  $('leave-button').addEventListener('click', async () => {
+    if (state.busy) return;
+    state.busy = true;
+    const saved = readSession();
+    if (saved) api('sessionlogout', { sessionToken: saved.sessionToken }).catch(() => {});
+    clearSession();
+    state.user = null;
+    try {
+      await flash(true, { dark: true, time: 0.7 });
+      setDoorHint();
+      scenes.street.classList.add('is-open');
+      aim('street', { x: 50, y: 58, scale: 1.25, instant: true });
+      show('street');
+      route('#street');
+      await wait(80);
+      flash(false, { dark: true, time: 0.9 });
+      await wait(250);
+      scenes.street.classList.remove('is-open');   // the doors swing shut behind you
+      resetCamera('street');
+    } finally {
+      state.busy = false;
+    }
+  });
+
+  /* ---------------- rooms ---------------- */
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => {
+      if (k === 'text') node.textContent = v;
+      else if (k === 'style') node.setAttribute('style', v);
+      else if (k === 'onclick') node.addEventListener('click', v);
+      else if (v !== null && v !== undefined) node.setAttribute(k, v);
+    });
+    (children || []).forEach((c) => c && node.appendChild(c));
+    return node;
+  }
+
+  function borrowedView(key) {
+    // a room with no picture of its own: look closer at its corner of the lobby
+    const spot = document.querySelector('.hotspot[data-room="' + key + '"]');
+    let pos = '50% 50%';
+    let zoom = 'auto 160%';
+    if (spot) {
+      const left = parseFloat(spot.style.left) + parseFloat(spot.style.width) / 2;
+      const top = parseFloat(spot.style.top) + parseFloat(spot.style.height) / 2;
+      pos = left + '% ' + top + '%';
+      zoom = 'auto 220%';
+    }
+    return el('div', { class: 'room-art is-borrowed', style: "background-image:url('/assets/environments/main_office.webp');background-position:" + pos + ';background-size:' + zoom });
+  }
+
+  function paperNote(room, extra) {
+    return el('div', { class: 'room-note' }, [
+      el('div', { class: 'eyebrow', text: room.dept }),
+      el('h2', { text: room.title }),
+      el('p', { text: room.desc })
+    ].concat(extra || []));
+  }
+
+  async function buildRoom(key) {
+    const room = ROOMS[key];
+    const holder = $('room-holder');
+    holder.replaceChildren();
+    scenes.room.setAttribute('aria-label', room.title);
+
+    if (room.path) {
+      const frame = el('iframe', { class: 'room-frame', src: room.path, title: room.title });
+      holder.appendChild(frame);
+      await Promise.race([new Promise((r) => frame.addEventListener('load', r, { once: true })), new Promise((r) => setTimeout(r, 1400))]);
+      return;
+    }
+
+    holder.appendChild(room.art ? el('div', { class: 'room-art', style: "background-image:url('" + room.art + "')" }) : borrowedView(key));
+    holder.appendChild(el('div', { class: 'room-shade' }));
+
+    if (key === 'notices') {
+      const board = el('div', { class: 'notice-board', role: 'list' }, [el('p', { class: 'room-note-loading', text: '' })]);
+      holder.appendChild(board);
+      api('notices', null, 'GET').then((result) => {
+        const notices = (result && result.notices) || [];
+        board.replaceChildren();
+        if (!notices.length) {
+          board.appendChild(paperNote(room, [el('p', { class: 'muted', text: 'No notices are pinned to the board today.' })]));
+          return;
+        }
+        notices.forEach((n, i) => {
+          const date = n.published_at ? new Date(n.published_at) : null;
+          board.appendChild(el('article', { class: 'notice', role: 'listitem', style: '--r:' + ((i % 3) - 1) * 1.6 + 'deg;--i:' + i }, [
+            el('div', { class: 'eyebrow', text: n.category || 'Notice' }),
+            el('h3', { text: n.title || 'Untitled notice' }),
+            el('p', { text: n.content || '' }),
+            date && !isNaN(date) ? el('div', { class: 'date', text: date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) }) : null
+          ]));
+        });
+      }).catch(() => {
+        board.replaceChildren(paperNote(room, [el('p', { class: 'muted', text: 'The board could not be read just now. Try again in a moment.' })]));
+      });
+      return;
+    }
+
+    if (key === 'dispatch') {
+      holder.appendChild(paperNote(room, [
+        el('p', { class: 'muted', text: 'Letters, subscriptions and sending are handled at the Teller.' }),
+        el('button', { type: 'button', class: 'wax-button', text: 'Walk to the Teller', onclick: () => switchRoom('teller') })
+      ]));
+      return;
+    }
+
+    holder.appendChild(paperNote(room, [
+      el('p', { class: 'muted', text: 'Department under preparation. The room exists; its correspondence has not yet arrived.' })
+    ]));
+  }
+
+  async function enterRoom(rawKey, opts) {
+    opts = opts || {};
+    let key = rawKey;
+    if (!ROOMS[key]) return;
+    if (ROOMS[key].alias) key = ROOMS[key].alias;
+    if (!state.user) return;
+    if (state.busy) return;
+    if (state.scene === 'room' && state.room === key) return;
+    state.busy = true;
+    try {
+      if (state.scene === 'room') {
+        await switchRoom(key, true);
+        return;
+      }
+      const spot = opts.from || document.querySelector('.hotspot[data-room="' + key + '"]');
+      const at = spot ? centerOf(spot) : { x: 50, y: 50 };
+      aim('lobby', { x: at.x, y: at.y, scale: 2.3, blur: 5, light: 0.45, time: 1.0 });
+      const roomReady = buildRoom(key);
+      await wait(750);
+      await roomReady;
+      state.room = key;
+      scenes.room.classList.remove('is-settled');
+      show('room');
+      if (!opts.fromHistory) route('#room=' + key);
+      await nextFrame();
+      scenes.room.classList.add('is-settled');
+      $('room-back').focus({ preventScroll: true });
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  async function switchRoom(key, alreadyBusy) {
+    if (!alreadyBusy && state.busy) return;
+    state.busy = true;
+    try {
+      scenes.room.classList.remove('is-settled');
+      await wait(500);
+      await buildRoom(key);
+      state.room = key;
+      route('#room=' + key, true);
+      await nextFrame();
+      scenes.room.classList.add('is-settled');
+    } finally {
+      if (!alreadyBusy) state.busy = false;
+    }
+  }
+
+  async function leaveRoom(opts) {
+    opts = opts || {};
+    if (state.scene !== 'room' || state.busy) return;
+    state.busy = true;
+    try {
+      scenes.room.classList.remove('is-settled');
+      show('lobby');
+      if (!opts.fromHistory) route('#lobby');
+      await wait(60);
+      resetCamera('lobby');      // the camera steps back out of the room
+      setTimeout(() => { if (state.scene !== 'room') $('room-holder').replaceChildren(); }, 1000);
+      state.room = null;
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  $('room-back').addEventListener('click', () => leaveRoom());
+  // The Teller room (an inner page) calls this for its own back button.
+  window.closeRoom = function () { leaveRoom(); };
+
+  /* ---------------- start ---------------- */
+  function preload(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = img.onerror = () => resolve();
+      img.src = src;
+    });
+  }
+
+  async function boot() {
+    applyTimeOfDay();
+    setInterval(applyTimeOfDay, 10 * 60 * 1000);
+    addAtmosphere();
+    const status = $('loader-status');
+    const lines = ['Lighting the lamps…', 'Sorting the morning post…', 'Unlocking the front door…'];
+    let line = 0;
+    const ticker = setInterval(() => { line = (line + 1) % lines.length; status.textContent = lines[line]; }, 1100);
+
+    const configP = api('config', null, 'GET').then((c) => { state.config = c || {}; }).catch(() => {});
+    const saved = readSession();
+    const sessionP = saved
+      ? api('sessionvalidate', { sessionToken: saved.sessionToken }).then((r) => { state.user = r.user; }).catch((err) => {
+          if (err.result && (err.result.expired || err.result.authenticated === false)) clearSession();
+        })
+      : Promise.resolve();
+    await Promise.all([
+      preload('/assets/environments/door.webp'),
+      sessionP,
+      configP,
+      new Promise((r) => setTimeout(r, calm() ? 0 : 900))
+    ]);
+    clearInterval(ticker);
+
+    setDoorHint();
+    setupGoogle();
+    // warm the next pictures in the background
+    ['main_office.webp', 'registration-bg.webp', 'NOTIFICATION.webp', 'DISPATCH.webp'].forEach((f) => preload('/assets/environments/' + f));
+
+    const hash = location.hash;
+    // Arrive on the street, a little too close, and let the camera settle.
+    aim('street', { x: 50, y: 55, scale: 1.08, blur: 4, instant: true });
+    if (state.user && (hash === '#lobby' || hash.startsWith('#room='))) {
+      setGreeting();
+      show('lobby');
+      body.classList.remove('is-loading');
+      resetCamera('street', true);
+      if (hash.startsWith('#room=')) setTimeout(() => enterRoom(hash.slice(6), { fromHistory: true }), 400);
+    } else if (!state.user && hash === '#register') {
+      show('street');
+      body.classList.remove('is-loading');
+      resetCamera('street');
+      setTimeout(() => openRegistration({ fromHistory: true }), 300);
+    } else {
+      show('street');
+      route('#street', true);
+      body.classList.remove('is-loading');
+      await nextFrame();
+      resetCamera('street');
+    }
+    dust.start();
+  }
+
+  boot();
+})();

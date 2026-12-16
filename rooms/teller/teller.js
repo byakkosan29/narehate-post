@@ -2,7 +2,7 @@
    NAREHATE POSTAL SERVICE
    rooms/teller/teller.js
    Teller services: My Mail, Subscription, Dispatch.
-   Uses the session that app.js keeps in localStorage.
+   Uses the session that world.js keeps in localStorage.
    ========================================================= */
 
 (function () {

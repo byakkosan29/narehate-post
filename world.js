@@ -39,14 +39,17 @@
   // <Start> ROOM REGISTRY (the seven confirmed rooms; Staff Room is not public)
   // Teller answers "Where is my correspondence, and what can I do?"
   // Central Dispatch answers "What is happening to correspondence inside Narehate?"
-  // Staff Room stays out of the lobby on purpose: it must be locked on the server, not hidden here.
+  // Staff Room has no hotspot; its lock is on the server (ADMIN_TOKEN), not in this file.
   const ROOMS = {
     map:          { title: 'Map Room',          dept: 'Cartography Department',    desc: 'Places, routes and destinations, some of them hard to reach.' },
-    teller:       { title: 'Teller',            dept: 'Correspondence Department', desc: 'Your mail, your subscription, and letters to send.', path: '/rooms/teller/teller.html' },
+    teller:       { title: 'Teller',            dept: 'Correspondence Department', desc: 'Your mail, your subscription, and letters to send.', path: '/rooms/teller/teller.html', ownBack: true },
     archives:     { title: 'Archives',          dept: 'Archive Department',        desc: 'Historical documents and old correspondence.' },
     notices:      { title: 'Notice Board',      dept: 'Public Information',        desc: 'Public announcements from the institution.', art: '/assets/environments/NOTIFICATION.webp' },
     museum:       { title: 'Museum',            dept: 'Collections Department',    desc: 'Artifacts, objects and remnants left in the post.' },
-    dispatch:     { title: 'Central Dispatch',  dept: 'Central Dispatch Desk',     desc: 'What happens to correspondence once it enters Narehate.', art: '/assets/environments/DISPATCH.webp' }
+    dispatch:     { title: 'Central Dispatch',  dept: 'Central Dispatch Desk',     desc: 'What happens to correspondence once it enters Narehate.', art: '/assets/environments/DISPATCH.webp' },
+    // Staff Room = the admin desk. No lobby hotspot; listed last in the Directory as staff only.
+    // Opening it shows only the unlock form: every staff action is checked against ADMIN_TOKEN on the server.
+    staff:        { title: 'Staff Room',        dept: 'Staff only',                desc: 'Restricted to staff of the postal service.', path: '/admin/', ownBack: true, staff: true }
   };
   // <Finish> ROOM REGISTRY
 
@@ -678,6 +681,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.textContent = ROOMS[key].title;
+      if (ROOMS[key].staff) { li.className = 'is-staff'; btn.setAttribute('aria-label', ROOMS[key].title + ', staff only'); }
       btn.addEventListener('click', () => { toggleDirectory(false); enterRoom(key); });
       li.appendChild(btn);
       list.appendChild(li);
@@ -757,7 +761,7 @@
     const holder = $('room-holder');
     holder.replaceChildren();
     scenes.room.setAttribute('aria-label', room.title);
-    scenes.room.classList.toggle('has-own-back', !!room.path);
+    scenes.room.classList.toggle('has-own-back', !!room.ownBack);
 
     if (room.path) {
       const frame = el('iframe', { class: 'room-frame', src: room.path, title: room.title });

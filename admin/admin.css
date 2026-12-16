@@ -47,3 +47,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--paper-faint); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .envelope { margin: 0; font: inherit; white-space: pre-wrap; }
+
+/* <Start> STAFF ROOM HEADER ACTIONS */
+.bar-actions { display: flex; gap: 8px; align-items: center; }
+/* <Finish> STAFF ROOM HEADER ACTIONS */

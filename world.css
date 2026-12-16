@@ -472,6 +472,11 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
   color: var(--cream); font-size: 15px; font-style: italic; border-bottom: 1px solid rgba(226, 196, 140, 0.12);
 }
 .directory-list li:last-child button { border-bottom: 0; }
+/* <Start> STAFF ROOM IN THE DIRECTORY */
+.directory-list li.is-staff { counter-increment: none; border-top: 1px dashed rgba(226, 196, 140, 0.25); }
+.directory-list li.is-staff button::before { content: 'Staff'; }
+.directory-list li.is-staff button { opacity: 0.75; }
+/* <Finish> STAFF ROOM IN THE DIRECTORY */
 .directory-list button::before { content: counter(room, decimal-leading-zero); font-style: normal; font-size: 11px; letter-spacing: 0.2em; color: var(--gold); padding-top: 3px; }
 .directory-list button:hover, .directory-list button:focus-visible { background: rgba(226, 196, 140, 0.1); outline: none; }
 

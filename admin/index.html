@@ -10,16 +10,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Narehate — Admin Desk</title>
+  <title>Narehate — Staff Room</title>
   <link rel="stylesheet" href="./admin.css">
 </head>
 <body>
   <header class="bar">
     <div>
-      <div class="eyebrow">Narehate Postal Service</div>
-      <h1>Admin Desk</h1>
+      <div class="eyebrow">Narehate Postal Service · Staff only</div>
+      <h1>Staff Room</h1>
     </div>
-    <button type="button" id="lock" class="quiet" hidden>Lock desk</button>
+    <div class="bar-actions">
+      <button type="button" id="lock" class="quiet" hidden>Lock desk</button>
+      <!-- <Start> STAFF ROOM BACK BUTTON (shown only when opened inside the lobby) -->
+      <button type="button" id="to-lobby" class="quiet" hidden>← Central Office</button>
+      <!-- <Finish> STAFF ROOM BACK BUTTON -->
+    </div>
   </header>
 
   <!-- UNLOCK -->
@@ -138,6 +143,19 @@
     </section>
   </main>
 
+  <!-- <Start> STAFF ROOM INSIDE THE BUILDING
+       When the lobby opens this page as the Staff Room, show a way back.
+       The lock itself is on the server: every staff action needs the ADMIN_TOKEN. -->
+  <script>
+    (function () {
+      var back = document.getElementById('to-lobby');
+      var inLobby = window.parent !== window && typeof window.parent.closeRoom === 'function';
+      if (!inLobby) return;
+      back.hidden = false;
+      back.addEventListener('click', function () { window.parent.closeRoom(); });
+    })();
+  </script>
+  <!-- <Finish> STAFF ROOM INSIDE THE BUILDING -->
   <script src="./admin.js"></script>
 </body>
 </html>

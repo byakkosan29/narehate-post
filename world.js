@@ -1026,7 +1026,6 @@
       new Promise((r) => setTimeout(r, calm() ? 0 : 900))
     ]);
     clearInterval(ticker);
-    if (location.hostname.indexOf('redesign.') === 0 && /[?&]peek\b/.test(location.search) && !state.user) state.user = { NAME: 'Preview visitor' }; // TEMPORARY: preview-only look inside, removed after testing
 
     setDoorHint();
     setupGoogle();

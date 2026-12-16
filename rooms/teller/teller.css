@@ -1576,3 +1576,36 @@ button {
 /* =============================================================
    <Finish> TELLER SERVICE PANEL
    ============================================================= */
+
+/* =============================================================
+   <Start> PHONE READABILITY AND IMMERSION PATCH
+   Phones: text you can read without zooming, a back button
+   your thumb can hit, and the counter slowly breathing behind
+   the cards so the room feels alive.
+   ============================================================= */
+@media (max-width: 700px) {
+  .teller-eyebrow { font-size: 10px; }
+  .teller-department, .room-label { font-size: 9px; }
+  .counter-introduction { font-size: 14px; }
+  .teller-service { padding: 15px 16px; }
+  .service-name { font-size: 18px; }
+  .service-description { font-size: 13px; line-height: 1.45; }
+  .teller-notice { font-size: 12px; }
+  .teller-footer-copy { font-size: 9px; }
+  .back-button {
+    font-size: 11px; min-height: 44px; padding: 12px 16px;
+    border: 1px solid rgba(238, 225, 206, 0.35); border-radius: 30px;
+    background: rgba(18, 15, 12, 0.6); color: var(--paper-soft);
+  }
+  .teller-background { animation: teller-background-arrival 1200ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards, teller-phone-drift 26s ease-in-out 1400ms infinite alternate; }
+}
+@keyframes teller-phone-drift {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.08) translate3d(-3%, -1%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .teller-background { animation: none; opacity: 1; transform: none; }
+}
+/* =============================================================
+   <Finish> PHONE READABILITY AND IMMERSION PATCH
+   ============================================================= */

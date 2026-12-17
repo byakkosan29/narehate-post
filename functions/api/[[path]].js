@@ -128,10 +128,10 @@ const ADMIN = {
 function checkAdmin(env, request, payload) {
   const expected = env.ADMIN_TOKEN;
   if (!expected || expected.length < 16) {
-    throw new ApiError('The admin desk is locked. Set an ADMIN_TOKEN secret (16+ characters) in Cloudflare.', 503);
+    throw new ApiError('No staff token is set on this deployment. In Cloudflare, add ADMIN_TOKEN (16+ characters) under Variables and Secrets for Preview and Production separately, then redeploy.', 503);
   }
   const given = request.headers.get('X-Admin-Token') || payload.adminToken || '';
-  if (!safeEqual(given, expected)) throw new ApiError('Admin token is not valid.', 401);
+  if (!safeEqual(given, expected)) throw new ApiError('That token does not match this deployment\'s ADMIN_TOKEN.', 401);
 }
 
 async function route(request, env, pathAction) {

@@ -101,7 +101,7 @@
   async function guard(task, button) {
     if (button) button.setAttribute('aria-busy', 'true');
     try { await task(); } catch (error) {
-      if (error.status === 401) { lock(); const box = $('#unlock-error'); box.textContent = error.message; box.hidden = false; return; }
+      if (error.status === 401 || error.status === 503) { lock(); const box = $('#unlock-error'); box.textContent = error.message; box.hidden = false; return; }
       flash(error.message, true);
     } finally { if (button) button.removeAttribute('aria-busy'); }
   }

@@ -616,3 +616,38 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
   .scene { transition: opacity 0.35s ease !important; }
   .dust { display: none; }
 }
+
+/* <Start> ACCOUNT MENU — name, avatar, unread dot, and a small vellum menu */
+.lobby-who { position: relative; display: block; }
+.account-button {
+  position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 14px 5px 5px;
+  border-radius: 999px; border: 1px solid rgba(226, 196, 140, 0.4); background: rgba(24, 17, 12, 0.62); color: #f6ecd8; cursor: pointer;
+  backdrop-filter: blur(6px); font-family: var(--ui-text); font-size: 17px; font-weight: 600;
+  transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.account-button:hover { border-color: var(--gold); background: rgba(40, 28, 19, 0.78); }
+.account-button:active { transform: scale(0.97); }
+.account-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.account-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #b13a30, var(--wax) 60%, #5e1913); color: #fbeee0; font: 600 16px/1 var(--ui-display); box-shadow: 0 0 0 2px rgba(226, 196, 140, 0.55) inset; }
+.account-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-chevron { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 160ms var(--ease-out); }
+.account-button[aria-expanded='true'] .account-chevron { transform: rotate(180deg); }
+.account-dot { position: absolute; top: 2px; left: 28px; width: 11px; height: 11px; border-radius: 50%; background: #e04a3c; box-shadow: 0 0 0 2px #1b130d; }
+.account-menu { position: absolute; right: 0; top: calc(100% + 10px); width: min(300px, calc(100vw - 28px)); padding: 16px 10px 10px; z-index: 9; transform-origin: top right; animation: account-in 180ms var(--ease-out); }
+.account-menu[hidden] { display: none; }
+@keyframes account-in { from { opacity: 0; transform: translateY(-6px) scale(0.97); } }
+.account-id { display: grid; gap: 2px; padding: 0 10px 12px; }
+.account-id strong { font-size: 1.05rem; text-transform: none; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.account-menu hr { margin: 4px 6px; }
+.account-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ui-ink); cursor: pointer; text-align: left; font-family: var(--ui-text); font-variant-caps: all-small-caps; letter-spacing: 0.14em; font-size: 1.08rem; font-weight: 600; transition: background 120ms; }
+.account-item:hover, .account-item:focus-visible { background: rgba(142, 42, 34, 0.1); color: var(--ui-wax); outline: none; }
+.account-item.is-signout { color: var(--ui-ink-2); }
+.account-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--ui-wax); color: var(--ui-wax-ink); font: 700 0.85rem/22px var(--ui-text); letter-spacing: 0; text-align: center; }
+@media (max-width: 560px) { .account-name { display: none; } .account-button { padding-right: 12px; } }
+/* <Finish> ACCOUNT MENU */
+
+/* <Start> LOBBY BRAND — readable over the artwork */
+.lobby-brand span { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-size: 14px; letter-spacing: 0.2em; font-weight: 600; color: rgba(246, 236, 216, 0.85); text-transform: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.lobby-brand strong { font-family: var(--ui-display); font-weight: 600; font-size: 22px; letter-spacing: 0.1em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
+.lobby-motto { font-family: var(--ui-text); font-size: 14px !important; color: rgba(246, 236, 216, 0.8) !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+/* <Finish> LOBBY BRAND */

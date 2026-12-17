@@ -791,9 +791,61 @@
   }
 
   /* ---------------- lobby ---------------- */
+  // <Start> ACCOUNT MENU
   function setGreeting() {
-    $('lobby-greeting').textContent = 'Welcome, ' + displayName(state.user);
+    const user = state.user || {};
+    const first = displayName(user);
+    $('lobby-greeting').textContent = first;
+    $('account-initial').textContent = first.charAt(0).toUpperCase();
+    $('account-fullname').textContent = String(user.NAME || user.name || first);
+    const handle = user.USERNAME || user.username;
+    $('account-handle').textContent = handle ? '@' + handle : '';
+    refreshUnread();
   }
+
+  async function refreshUnread() {
+    const saved = readSession();
+    if (!saved) return;
+    try {
+      const result = await api('mymail', { sessionToken: saved.sessionToken });
+      const unread = (result.mail || []).filter((m) => !m.read_at).length;
+      const count = $('account-unread');
+      count.textContent = unread;
+      count.hidden = !unread;
+      $('account-dot').hidden = !unread;
+    } catch (error) { /* the dot is a nicety */ }
+  }
+
+  const menu = { button: $('account-button'), panel: $('account-menu') };
+  function setMenu(open) {
+    menu.panel.hidden = !open;
+    menu.button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      refreshUnread();
+      const first = menu.panel.querySelector('[role="menuitem"]');
+      if (first) first.focus({ preventScroll: true });
+    }
+  }
+  menu.button.addEventListener('click', () => setMenu(menu.panel.hidden));
+  document.addEventListener('pointerdown', (event) => {
+    if (!menu.panel.hidden && !menu.panel.contains(event.target) && !menu.button.contains(event.target)) setMenu(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (menu.panel.hidden) return;
+    if (event.key === 'Escape') { setMenu(false); menu.button.focus(); return; }
+    const items = Array.from(menu.panel.querySelectorAll('[role="menuitem"]'));
+    const at = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { event.preventDefault(); items[(at + 1) % items.length].focus(); }
+    if (event.key === 'ArrowUp') { event.preventDefault(); items[(at + items.length - 1) % items.length].focus(); }
+  });
+  menu.panel.querySelectorAll('[data-go]').forEach((item) => {
+    item.addEventListener('click', () => {
+      setMenu(false);
+      state.tellerTab = item.dataset.go;
+      enterRoom('teller');
+    });
+  });
+  // <Finish> ACCOUNT MENU
 
   function hintSpots() {
     if (calm()) return;
@@ -847,6 +899,7 @@
   // <Finish> ROOM DOCK
 
   $('leave-button').addEventListener('click', async () => {
+    setMenu(false);
     if (state.busy) return;
     state.busy = true;
     const saved = readSession();
@@ -916,7 +969,9 @@
     scenes.room.classList.toggle('has-own-back', !!room.ownBack);
 
     if (room.path) {
-      const frame = el('iframe', { class: 'room-frame', src: room.path, title: room.title });
+      const tab = key === 'teller' && state.tellerTab ? '?tab=' + encodeURIComponent(state.tellerTab) : '';
+      state.tellerTab = null;
+      const frame = el('iframe', { class: 'room-frame', src: room.path + tab, title: room.title });
       holder.appendChild(frame);
       await Promise.race([new Promise((r) => frame.addEventListener('load', r, { once: true })), new Promise((r) => setTimeout(r, 1400))]);
       return;

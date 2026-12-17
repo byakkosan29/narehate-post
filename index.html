@@ -16,7 +16,11 @@
   <meta name="theme-color" content="#17130f">
   <meta name="description" content="Correspondence from somewhere that never existed.">
   <link rel="preload" as="image" href="/assets/environments/door.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
   <link rel="stylesheet" href="/world.css">
+  <link rel="stylesheet" href="/ui.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="is-loading">
@@ -165,10 +169,28 @@
       <!-- <Start> LOBBY HEADER -->
       <header class="lobby-header">
         <div class="lobby-brand"><span>Narehate Postal Service</span><strong>Central Office</strong><em class="lobby-motto">We do not tell the stories. We deliver them.</em></div>
-        <div class="lobby-who">
-          <span id="lobby-greeting" class="lobby-greeting">Welcome, correspondent</span>
-          <button type="button" id="leave-button" class="ghost-button">Leave</button>
+        <!-- <Start> ACCOUNT MENU -->
+        <div class="lobby-who ui on-dark">
+          <button type="button" id="account-button" class="account-button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span id="account-initial" class="account-avatar" aria-hidden="true">C</span>
+            <span id="lobby-greeting" class="account-name">Correspondent</span>
+            <svg class="account-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            <span id="account-dot" class="account-dot" hidden></span>
+          </button>
+          <div id="account-menu" class="account-menu ui-sheet" role="menu" aria-label="Your account" hidden>
+            <div class="account-id">
+              <strong id="account-fullname" class="ui-title">Correspondent</strong>
+              <span id="account-handle" class="ui-muted"></span>
+            </div>
+            <hr class="ui-rule is-ornate">
+            <button type="button" role="menuitem" class="account-item" data-go="mail"><span>My Mail</span><span id="account-unread" class="account-count" hidden></span></button>
+            <button type="button" role="menuitem" class="account-item" data-go="subscription"><span>Subscription</span></button>
+            <button type="button" role="menuitem" class="account-item" data-go="dispatch"><span>Dispatch</span></button>
+            <hr class="ui-rule">
+            <button type="button" role="menuitem" id="leave-button" class="account-item is-signout"><span>Sign out</span></button>
+          </div>
         </div>
+        <!-- <Finish> ACCOUNT MENU -->
       </header>
       <!-- <Finish> LOBBY HEADER -->
 

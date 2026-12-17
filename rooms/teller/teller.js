@@ -445,6 +445,10 @@
   const notice = document.querySelector('.teller-notice');
   if (notice) notice.textContent = 'Your monthly letters, subscription and posted mail are kept here.';
 
+  // the lobby's account menu can ask for a tab: /rooms/teller/teller.html?tab=mail
+  const wanted = new URLSearchParams(location.search).get('tab');
+  if (wanted && ['mail', 'subscription', 'dispatch'].indexOf(wanted) >= 0) setTimeout(function () { open(wanted); }, 450);
+
   // unread count on the counter card, without opening anything
   if (sessionToken()) loadMail(true).catch(function () { /* the badge is a nicety */ });
 

@@ -9,6 +9,7 @@
 
 import { ApiError, getDb, newId, nowIso, str } from './util.js';
 import { renderIssueEmail, sendEmail, emailReady } from './mail.js';
+import { paymentInfo, grantWelcomeLetter, paymentReference } from './studio.js';
 
 const DELIVERY = ['EMAIL', 'POST', 'BOTH'];
 
@@ -23,7 +24,10 @@ export async function getMySubscription(env, user) {
   const address = await db.prepare(
     'SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1'
   ).bind(user.CORRESPONDENT_ID).first();
-  return { success: true, subscription: subscription || null, address: address || null };
+  // <Start> PAYMENTS: bank-transfer details and reference code for the Teller
+  const payment = subscription ? await paymentInfo(env, user, subscription) : null;
+  return { success: true, subscription: subscription || null, address: address || null, payment };
+  // <Finish> PAYMENTS
 }
 
 function cleanAddress(input = {}) {
@@ -79,15 +83,18 @@ export async function startMySubscription(env, user, payload) {
   if (delivery !== 'EMAIL' && !current.address) {
     throw new ApiError('Please add a postal address for posted letters.');
   }
+  // <Start> PAYMENTS: plan choice (monthly or one single issue)
+  const plan = str(payload.plan).toUpperCase() === 'SINGLE_ISSUE' ? 'SINGLE_ISSUE' : 'MONTHLY_LETTER';
   if (current.subscription) {
-    await db.prepare('UPDATE subscriptions SET delivery = ?1 WHERE subscription_id = ?2')
-      .bind(delivery, current.subscription.subscription_id).run();
+    await db.prepare('UPDATE subscriptions SET delivery = ?1, plan = ?2 WHERE subscription_id = ?3')
+      .bind(delivery, plan, current.subscription.subscription_id).run();
   } else {
     await db.prepare(
       `INSERT INTO subscriptions (subscription_id, correspondent_id, plan, delivery, status, created_at)
-       VALUES (?1, ?2, 'MONTHLY_LETTER', ?3, 'PENDING', ?4)`
-    ).bind(newId('SUB'), user.CORRESPONDENT_ID, delivery, nowIso()).run();
+       VALUES (?1, ?2, ?3, ?4, 'PENDING', ?5)`
+    ).bind(newId('SUB'), user.CORRESPONDENT_ID, plan, delivery, nowIso()).run();
   }
+  // <Finish> PAYMENTS
   return getMySubscription(env, user);
 }
 
@@ -101,6 +108,7 @@ export async function cancelMySubscription(env, user) {
 
 export async function getMyMail(env, user) {
   const db = await getDb(env);
+  await grantWelcomeLetter(env, user.CORRESPONDENT_ID); // <Start>/<Finish> WELCOME LETTER
   const { results } = await db.prepare(
     `SELECT a.archive_id, a.issue_id, a.letter_id, a.title, a.date, a.read_at,
             i.issue_number, i.title AS issue_title
@@ -232,7 +240,7 @@ export async function adminSaveLetter(env, input = {}) {
 export async function adminListSubscriptions(env) {
   const db = await getDb(env);
   const { results } = await db.prepare(
-    `SELECT s.subscription_id, s.status, s.delivery, s.started_at, s.current_issue, s.created_at,
+    `SELECT s.subscription_id, s.status, s.delivery, s.plan, s.paid_claimed_at, s.paid_until, s.started_at, s.current_issue, s.created_at,
             u.correspondent_id, u.name, u.username, u.email,
             a.city, a.country
        FROM subscriptions s
@@ -240,6 +248,7 @@ export async function adminListSubscriptions(env) {
        LEFT JOIN postal_addresses a ON a.correspondent_id = s.correspondent_id AND a.is_default = 1
       ORDER BY s.created_at DESC LIMIT 500`
   ).all();
+  for (const r of results) r.reference = paymentReference(r.correspondent_id);
   return { success: true, subscriptions: results };
 }
 

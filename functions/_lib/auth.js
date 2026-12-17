@@ -26,7 +26,7 @@ export async function hashPassword(password, saltHex) {
   return 'pbkdf2$' + PBKDF2_ROUNDS + '$' + toHex(bits);
 }
 
-async function verifyPassword(password, storedHash, saltHex) {
+export async function verifyPassword(password, storedHash, saltHex) {
   if (!password || !storedHash || !saltHex) return false;
   return safeEqual(await hashPassword(password, saltHex), storedHash);
 }
@@ -202,8 +202,8 @@ export async function googleIdentity(env, idToken) {
   };
 }
 
-const USERNAME_RULE = /^[a-z0-9_.]{3,24}$/;
-const USERNAME_MESSAGE = 'Username must be 3 to 24 characters: lowercase letters, numbers, dots or underscores.';
+export const USERNAME_RULE = /^[a-z0-9_.]{3,24}$/;
+export const USERNAME_MESSAGE = 'Username must be 3 to 24 characters: lowercase letters, numbers, dots or underscores.';
 const GENDERS = ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'];
 
 export async function registerWithGoogle(env, idToken, data = {}) {

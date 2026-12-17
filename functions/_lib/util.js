@@ -84,6 +84,15 @@ export async function getDb(env) {
   }
   if (!schemaReady) {
     await env.DB.batch(SCHEMA_STATEMENTS.map(sql => env.DB.prepare(sql)));
+    // <Start> READER DETAILS + PAYMENTS: small additive columns (older databases lack them)
+    for (const sql of [
+      'ALTER TABLE users ADD COLUMN notes TEXT',
+      'ALTER TABLE subscriptions ADD COLUMN paid_claimed_at TEXT',
+      'ALTER TABLE subscriptions ADD COLUMN paid_until TEXT'
+    ]) {
+      try { await env.DB.prepare(sql).run(); } catch (e) { /* column already there */ }
+    }
+    // <Finish> READER DETAILS + PAYMENTS
     schemaReady = true;
   }
   return env.DB;

@@ -1,0 +1,262 @@
+/* =========================================================
+   NAREHATE POSTAL SERVICE
+   functions/_lib/studio.js
+   Site settings (one place for price, issue day, bank details,
+   welcome letter and page text), reader self-service (details,
+   email, password) and bank-transfer payments.
+   Settings live in the existing `config` table.
+   ========================================================= */
+
+import { ApiError, getDb, nowIso, str, newId, randomHex } from './util.js';
+import { hashPassword, verifyPassword, USERNAME_RULE, USERNAME_MESSAGE } from './auth.js';
+
+/* ---------------------------------------------------------
+   SETTINGS
+   `public` keys are readable by anyone; the rest only by
+   signed-in readers (bank details) or the Staff Room.
+   --------------------------------------------------------- */
+export const SETTINGS = {
+  price_monthly:   { label: 'Monthly subscription price', def: '', pub: true },
+  price_single:    { label: 'Single issue price', def: '', pub: true },
+  issue_day:       { label: 'Issue day of the month (1-28)', def: '15', pub: true },
+  signups_open:    { label: 'Sign-ups open (1 = yes, 0 = no)', def: '1', pub: true },
+  welcome_letter_id: { label: 'Welcome letter (letter id)', def: '', pub: false },
+  bank_name:       { label: 'Bank or e-wallet name', def: '', pub: false, member: true },
+  bank_account:    { label: 'Account number', def: '', pub: false, member: true },
+  bank_holder:     { label: 'Account holder', def: '', pub: false, member: true },
+  payment_note:    { label: 'Payment instructions (shown to readers)', def: 'Transfer the amount and write your reference code in the note.', pub: false, member: true },
+  text_lobby_intro:  { label: 'Lobby greeting line', def: '', pub: true },
+  text_notice_intro: { label: 'Notice Board introduction', def: '', pub: true },
+  text_teller_intro: { label: 'Teller introduction', def: '', pub: true },
+  text_signin_hint:  { label: 'Sign-in wording', def: '', pub: true }
+};
+
+async function readSettings(env) {
+  const db = await getDb(env);
+  const { results } = await db.prepare('SELECT key, value FROM config').all();
+  const stored = Object.fromEntries(results.map(r => [r.key, r.value]));
+  const out = {};
+  for (const [key, meta] of Object.entries(SETTINGS)) out[key] = stored[key] != null ? String(stored[key]) : meta.def;
+  return out;
+}
+
+/* The next issue date: this month's issue day if still ahead, else next month's. */
+export function nextIssueDate(day, from = new Date()) {
+  const d = Math.min(28, Math.max(1, parseInt(day, 10) || 15));
+  let year = from.getUTCFullYear(), month = from.getUTCMonth();
+  let date = new Date(Date.UTC(year, month, d));
+  const todayStart = Date.UTC(year, month, from.getUTCDate());
+  if (date.getTime() < todayStart) date = new Date(Date.UTC(year, month + 1, d));
+  return date.toISOString().slice(0, 10);
+}
+
+export async function getPublicSettings(env) {
+  const all = await readSettings(env);
+  const settings = {};
+  for (const [key, meta] of Object.entries(SETTINGS)) if (meta.pub) settings[key] = all[key];
+  return { success: true, settings, nextIssueDate: nextIssueDate(all.issue_day) };
+}
+
+export async function signupsOpen(env) {
+  return (await readSettings(env)).signups_open !== '0';
+}
+
+export async function adminGetSettings(env) {
+  const all = await readSettings(env);
+  const fields = Object.entries(SETTINGS).map(([key, meta]) => ({ key, label: meta.label, value: all[key] }));
+  return { success: true, fields, nextIssueDate: nextIssueDate(all.issue_day) };
+}
+
+export async function adminSaveSettings(env, values = {}) {
+  const db = await getDb(env);
+  const statements = [];
+  for (const [key, meta] of Object.entries(SETTINGS)) {
+    if (!(key in values)) continue;
+    let value = String(values[key] ?? '').trim().slice(0, 600);
+    if (key === 'issue_day') {
+      const n = parseInt(value, 10);
+      if (!(n >= 1 && n <= 28)) throw new ApiError('Issue day must be between 1 and 28.');
+      value = String(n);
+    }
+    if (key === 'signups_open') value = value === '0' ? '0' : '1';
+    statements.push(db.prepare(
+      `INSERT INTO config (key, value, description) VALUES (?1, ?2, ?3)
+       ON CONFLICT(key) DO UPDATE SET value = ?2`
+    ).bind(key, value, meta.label));
+  }
+  if (statements.length) await db.batch(statements);
+  return adminGetSettings(env);
+}
+
+/* ---------------------------------------------------------
+   WELCOME LETTER
+   Granted once to every reader who opens My Mail.
+   --------------------------------------------------------- */
+export async function grantWelcomeLetter(env, correspondentId) {
+  const db = await getDb(env);
+  const id = (await readSettings(env)).welcome_letter_id;
+  if (!id) return;
+  const letter = await db.prepare("SELECT * FROM letters WHERE letter_id = ?1 AND status = 'PUBLISHED'").bind(id).first();
+  if (!letter) return;
+  await db.prepare(
+    `INSERT OR IGNORE INTO archives (archive_id, correspondent_id, issue_id, letter_id, type, title, date, created_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+  ).bind(newId('ARC'), correspondentId, letter.issue_id, letter.letter_id, letter.type, letter.title,
+    nowIso().slice(0, 10), nowIso()).run();
+}
+
+/* ---------------------------------------------------------
+   PAYMENTS (bank transfer, matched by reference code)
+   NPS-C-00012 -> NRH-00012
+   --------------------------------------------------------- */
+export function paymentReference(correspondentId) {
+  return 'NRH-' + String(correspondentId || '').replace(/^NPS-C-/, '');
+}
+
+export async function paymentInfo(env, user, subscription) {
+  const s = await readSettings(env);
+  const single = subscription && subscription.plan === 'SINGLE_ISSUE';
+  return {
+    reference: paymentReference(user.CORRESPONDENT_ID),
+    amount: single ? s.price_single : s.price_monthly,
+    bank_name: s.bank_name, bank_account: s.bank_account, bank_holder: s.bank_holder,
+    note: s.payment_note, issue_day: s.issue_day, nextIssueDate: nextIssueDate(s.issue_day)
+  };
+}
+
+export async function claimPayment(env, user) {
+  const db = await getDb(env);
+  await db.prepare(
+    "UPDATE subscriptions SET paid_claimed_at = ?1 WHERE correspondent_id = ?2 AND status = 'PENDING'"
+  ).bind(nowIso(), user.CORRESPONDENT_ID).run();
+  return { success: true };
+}
+
+export async function adminMarkPaid(env, input = {}) {
+  const db = await getDb(env);
+  const ref = str(input.reference, 40).toUpperCase().replace(/\s+/g, '');
+  let sub;
+  if (input.subscriptionId) {
+    sub = await db.prepare('SELECT * FROM subscriptions WHERE subscription_id = ?1').bind(str(input.subscriptionId, 60)).first();
+  } else if (/^NRH-\d+$/.test(ref)) {
+    sub = await db.prepare(
+      "SELECT * FROM subscriptions WHERE correspondent_id = ?1 AND status != 'CANCELLED' ORDER BY created_at DESC LIMIT 1"
+    ).bind('NPS-C-' + ref.slice(4)).first();
+  }
+  if (!sub) throw new ApiError('No subscription found for that reference code.', 404);
+  const now = nowIso();
+  await db.prepare(
+    `UPDATE subscriptions SET status = 'ACTIVE', started_at = COALESCE(started_at, ?1), paid_until = ?2 WHERE subscription_id = ?3`
+  ).bind(now, str(input.paidUntil, 10) || null, sub.subscription_id).run();
+  const user = await db.prepare('SELECT name, correspondent_id FROM users WHERE correspondent_id = ?1').bind(sub.correspondent_id).first();
+  return { success: true, subscription_id: sub.subscription_id, name: user ? user.name : '', reference: paymentReference(sub.correspondent_id) };
+}
+
+/* ---------------------------------------------------------
+   READER SELF-SERVICE
+   --------------------------------------------------------- */
+export async function getMyProfile(env, user) {
+  const db = await getDb(env);
+  const row = await db.prepare('SELECT name, username, email, phone, notes FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();
+  const address = await db.prepare('SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(user.CORRESPONDENT_ID).first();
+  return { success: true, profile: row, address: address || null, reference: paymentReference(user.CORRESPONDENT_ID) };
+}
+
+export async function saveMyProfile(env, user, input = {}) {
+  const db = await getDb(env);
+  const name = str(input.name, 100);
+  const username = str(input.username, 50).toLowerCase();
+  const phone = str(input.phone, 40);
+  const notes = str(input.notes, 500);
+  if (!name) throw new ApiError('Name is required.');
+  if (!USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
+  if (phone && !/^[0-9+()\-\s.]{6,40}$/.test(phone)) throw new ApiError('Phone number is not valid.');
+  const taken = await db.prepare('SELECT correspondent_id FROM users WHERE username = ?1 COLLATE NOCASE AND correspondent_id != ?2')
+    .bind(username, user.CORRESPONDENT_ID).first();
+  if (taken) throw new ApiError('That username is already taken.');
+  await db.prepare('UPDATE users SET name=?1, username=?2, phone=?3, notes=?4 WHERE correspondent_id=?5')
+    .bind(name, username, phone || null, notes || null, user.CORRESPONDENT_ID).run();
+  return getMyProfile(env, user);
+}
+
+async function requireCurrentPassword(db, user, password) {
+  const row = await db.prepare('SELECT password_hash, password_salt FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();
+  if (!row || !row.password_hash) throw new ApiError('This account signs in with Google and has no password to change.');
+  if (!(await verifyPassword(String(password || ''), row.password_hash, row.password_salt))) {
+    throw new ApiError('Your current password is not right.', 403);
+  }
+}
+
+export async function changeMyPassword(env, user, input = {}) {
+  const db = await getDb(env);
+  const next = String(input.newPassword || '');
+  if (next.length < 8) throw new ApiError('New password must be at least 8 characters.');
+  if (next.length > 200) throw new ApiError('New password is too long.');
+  await requireCurrentPassword(db, user, input.currentPassword);
+  const salt = randomHex(16);
+  await db.prepare('UPDATE users SET password_hash=?1, password_salt=?2 WHERE correspondent_id=?3')
+    .bind(await hashPassword(next, salt), salt, user.CORRESPONDENT_ID).run();
+  // Other devices must sign in again; the current session token is kept by the caller.
+  return { success: true };
+}
+
+export async function changeMyEmail(env, user, input = {}) {
+  const db = await getDb(env);
+  const email = str(input.email, 150).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('Email format is not valid.');
+  await requireCurrentPassword(db, user, input.currentPassword);
+  const taken = await db.prepare('SELECT correspondent_id FROM users WHERE email = ?1 COLLATE NOCASE AND correspondent_id != ?2')
+    .bind(email, user.CORRESPONDENT_ID).first();
+  if (taken) throw new ApiError('That email is already registered.');
+  await db.prepare('UPDATE users SET email=?1 WHERE correspondent_id=?2').bind(email, user.CORRESPONDENT_ID).run();
+  return getMyProfile(env, user);
+}
+
+/* ---------------------------------------------------------
+   STAFF ROOM: correspondents in detail
+   --------------------------------------------------------- */
+export async function adminGetUser(env, correspondentId) {
+  const db = await getDb(env);
+  const id = str(correspondentId, 40);
+  const user = await db.prepare(
+    'SELECT correspondent_id, name, username, email, phone, notes, status, joined_at, last_login FROM users WHERE correspondent_id = ?1'
+  ).bind(id).first();
+  if (!user) throw new ApiError('Correspondent not found.', 404);
+  const address = await db.prepare('SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(id).first();
+  const subscriptions = (await db.prepare('SELECT * FROM subscriptions WHERE correspondent_id = ?1 ORDER BY created_at DESC').bind(id).all()).results;
+  const mail = (await db.prepare('SELECT COUNT(*) AS n FROM archives WHERE correspondent_id = ?1').bind(id).first()).n;
+  return { success: true, user, address: address || null, subscriptions, mailCount: mail, reference: paymentReference(id) };
+}
+
+export async function adminSaveUser(env, input = {}) {
+  const db = await getDb(env);
+  const id = str(input.correspondent_id, 40);
+  const name = str(input.name, 100);
+  const email = str(input.email, 150).toLowerCase();
+  const status = str(input.status, 20).toUpperCase() || 'ACTIVE';
+  if (!id || !name) throw new ApiError('Name is required.');
+  if (!['ACTIVE', 'DISABLED'].includes(status)) throw new ApiError('Unknown status.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('Email format is not valid.');
+  if (email) {
+    const taken = await db.prepare('SELECT correspondent_id FROM users WHERE email = ?1 COLLATE NOCASE AND correspondent_id != ?2').bind(email, id).first();
+    if (taken) throw new ApiError('That email belongs to another correspondent.');
+  }
+  await db.prepare('UPDATE users SET name=?1, email=?2, phone=?3, notes=?4, status=?5 WHERE correspondent_id=?6')
+    .bind(name, email || null, str(input.phone, 40) || null, str(input.notes, 500) || null, status, id).run();
+  const a = input.address;
+  if (a && (a.address || a.city || a.postal_name)) {
+    const now = nowIso();
+    const existing = await db.prepare('SELECT address_id FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(id).first();
+    const vals = [str(a.postal_name, 120), str(a.address, 300), str(a.city, 100), str(a.province, 100), str(a.postal_code, 20), str(a.country, 80) || 'Indonesia'];
+    if (existing) {
+      await db.prepare('UPDATE postal_addresses SET postal_name=?1, address=?2, city=?3, province=?4, postal_code=?5, country=?6, updated_at=?7 WHERE address_id=?8')
+        .bind(...vals, now, existing.address_id).run();
+    } else {
+      await db.prepare(
+        `INSERT INTO postal_addresses (address_id, correspondent_id, postal_name, address, city, province, postal_code, country, is_default, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9, ?9)`
+      ).bind(newId('ADR'), id, ...vals, now).run();
+    }
+  }
+  return adminGetUser(env, id);
+}

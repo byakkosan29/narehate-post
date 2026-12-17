@@ -16,6 +16,7 @@ import {
 import { getDb } from '../_lib/util.js';
 import * as post from '../_lib/correspondence.js';
 import * as cms from '../_lib/cms.js';
+import * as studio from '../_lib/studio.js';
 
 /* ---------------------------------------------------------
    PUBLIC ACTIONS (no sign-in)
@@ -42,21 +43,26 @@ const PUBLIC = {
   version: async () => ({ success: true, version: APP.VERSION }),
   // Artwork now ships with the site; kept so the current frontend does not error.
   centralofficebackground: async () => ({ success: true, url: '/assets/environments/main_office.webp' }),
-  notices: async (env) => post.getPublicNotices(env)
+  notices: async (env) => post.getPublicNotices(env),
+  sitesettings: async (env) => studio.getPublicSettings(env)
 };
 
 /* ---------------------------------------------------------
    SIGN-IN ACTIONS (same names as the Apps Script router)
    --------------------------------------------------------- */
+function closedSignups() {
+  throw new ApiError('The Post Office is not taking new correspondents right now. Please check the Notice Board.', 403);
+}
+
 const AUTH = {
   auth: async (env, p) => {
     const identity = await googleIdentity(env, p.idToken);
     return identity.registered ? attachSession(await getDb(env), identity) : identity;
   },
   user: async (env, p) => googleIdentity(env, p.idToken),
-  register: async (env, p) => attachSession(await getDb(env), await registerWithGoogle(env, p.idToken, p.data || {})),
+  register: async (env, p) => (await studio.signupsOpen(env)) ? await attachSession(await getDb(env), await registerWithGoogle(env, p.idToken, p.data || {})) : closedSignups(),
   credentiallogin: async (env, p) => attachSession(await getDb(env), await loginWithPassword(env, p.identifier, p.password)),
-  credentialregister: async (env, p) => attachSession(await getDb(env), await registerWithPassword(env, p.data || {})),
+  credentialregister: async (env, p) => (await studio.signupsOpen(env)) ? attachSession(await getDb(env), await registerWithPassword(env, p.data || {})) : closedSignups(),
   sessionvalidate: async (env, p) => validateSession(env, p.sessionToken),
   sessionlogout: async (env, p) => destroySession(env, p.sessionToken)
 };
@@ -71,7 +77,14 @@ const MEMBER = {
   addresssave: (env, user, p) => post.saveMyAddress(env, user, p.address || {}),
   mymail: (env, user) => post.getMyMail(env, user),
   letterread: (env, user, p) => post.readMyLetter(env, user, p.archiveId),
-  mydispatches: (env, user) => post.getMyDispatches(env, user)
+  mydispatches: (env, user) => post.getMyDispatches(env, user),
+  // <Start> READER DETAILS + PAYMENTS
+  profileget: (env, user) => studio.getMyProfile(env, user),
+  profilesave: (env, user, p) => studio.saveMyProfile(env, user, p.profile || {}),
+  passwordchange: (env, user, p) => studio.changeMyPassword(env, user, p),
+  emailchange: (env, user, p) => studio.changeMyEmail(env, user, p),
+  paymentclaim: (env, user) => studio.claimPayment(env, user)
+  // <Finish> READER DETAILS + PAYMENTS
 };
 
 /* ---------------------------------------------------------
@@ -101,7 +114,14 @@ const ADMIN = {
   adminlocationdelete: (env, p) => cms.adminDeleteLocation(env, p.locationId),
   adminnotices: (env) => cms.adminListNotices(env),
   adminnoticedelete: (env, p) => cms.adminDeleteNotice(env, p.noticeId),
-  adminusers: (env, p) => cms.adminListUsers(env, p.search)
+  adminusers: (env, p) => cms.adminListUsers(env, p.search),
+  // <Start> CENTRAL CONTROL
+  adminsettings: (env) => studio.adminGetSettings(env),
+  adminsettingssave: (env, p) => studio.adminSaveSettings(env, p.values || {}),
+  adminmarkpaid: (env, p) => studio.adminMarkPaid(env, p),
+  adminuserget: (env, p) => studio.adminGetUser(env, p.correspondentId),
+  adminusersave: (env, p) => studio.adminSaveUser(env, p.user || {})
+  // <Finish> CENTRAL CONTROL
   // <Finish> CONTENT BACKEND
 };
 

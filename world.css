@@ -794,3 +794,28 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .dock-list li.is-staff .dock-chip { opacity: 0.8; }
 @media (max-width: 700px) { .dock-chip { width: 176px; padding: 12px 13px; } .dock-desc { font-size: 0.92rem; } }
 /* <Finish> LOBBY */
+
+
+/* <Start> TELLER CORNERS — identity, number and footer in every room, back link bottom-right */
+.room-hud { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.hud-id { position: absolute; left: 28px; top: max(24px, env(safe-area-inset-top)); display: grid; gap: 5px; max-width: 60vw; }
+.hud-kicker, .hud-dept { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-weight: 600; letter-spacing: 0.16em; font-size: 14px; color: #f0e4ca; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8); }
+.hud-title { margin: 0; font-family: var(--ui-display); font-weight: 600; letter-spacing: 0.08em; line-height: 1; font-size: clamp(28px, 3.6vw, 48px); color: #f6ecd8; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8), 0 0 28px rgba(0, 0, 0, 0.7); }
+.hud-num { position: absolute; right: 28px; top: max(24px, env(safe-area-inset-top)); display: grid; justify-items: end; gap: 6px; }
+.hud-num span { font-family: var(--ui-display); font-size: clamp(24px, 2.6vw, 34px); color: rgba(246, 236, 216, 0.92); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); line-height: 1; }
+.hud-num small { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-weight: 600; letter-spacing: 0.16em; font-size: 14px; color: #f0e4ca; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 14px rgba(0, 0, 0, 0.8); }
+.hud-foot { position: absolute; left: 28px; bottom: max(20px, env(safe-area-inset-bottom)); margin: 0; font-family: var(--ui-text); font-variant-caps: all-small-caps; font-size: 15px; letter-spacing: 0.1em; color: rgba(240, 228, 202, 0.82); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); }
+#room-back.brass-back { left: auto; top: auto; right: 28px; bottom: max(18px, env(safe-area-inset-bottom)); padding: 8px 4px; background: none; border: 0; box-shadow: none; border-radius: 0; font-family: var(--ui-text); font-variant-caps: all-small-caps; text-transform: none; font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #f0e4ca; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); filter: none; }
+#room-back.brass-back:hover { color: var(--ui-gold); filter: none; }
+#room-back.brass-back:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .hud-id { left: 16px; } .hud-num { right: 16px; } .hud-foot { display: none; }
+  .hud-kicker, .hud-dept, .hud-num small { font-size: 12px; }
+  #room-back.brass-back { right: 16px; }
+}
+/* the dock is replaced by the Rooms list in the account menu */
+.room-dock { display: none !important; }
+.account-menu { max-height: calc(100vh - 90px); overflow-y: auto; }
+.account-group { margin: 6px 12px 2px; font-family: var(--ui-text); font-variant-caps: all-small-caps; letter-spacing: 0.16em; font-size: 0.9rem; font-weight: 600; color: var(--ui-ink-3); }
+.account-staff { font-size: 0.8rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ui-ink-3); }
+/* <Finish> TELLER CORNERS */

@@ -169,7 +169,7 @@
 
       <!-- <Start> LOBBY HEADER -->
       <header class="lobby-header">
-        <div class="lobby-brand"><span>Narehate Postal Service</span><strong>Central Office</strong><em class="lobby-motto">We do not tell the stories. We deliver them.</em><p class="lobby-guide">Choose a room below, or drag the office to look around.</p></div>
+        <div class="lobby-brand"><span>Narehate Postal Service</span><strong>Central Office</strong><em class="lobby-motto">We do not tell the stories. We deliver them.</em><p class="lobby-guide">Choose a room in the office, or open the Rooms list under your name. Drag to look around.</p></div>
         <!-- <Start> ACCOUNT MENU -->
         <div class="lobby-who ui on-dark">
           <button type="button" id="account-button" class="account-button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
@@ -188,6 +188,9 @@
             <button type="button" role="menuitem" class="account-item" data-go="subscription"><span>Subscription</span></button>
             <button type="button" role="menuitem" class="account-item" data-go="dispatch"><span>Dispatch</span></button>
             <button type="button" role="menuitem" class="account-item" data-go="details"><span>My details</span></button>
+            <hr class="ui-rule">
+            <p class="account-group">Rooms</p>
+            <div id="account-rooms"></div>
             <hr class="ui-rule">
             <button type="button" role="menuitem" id="leave-button" class="account-item is-signout"><span>Sign out</span></button>
           </div>

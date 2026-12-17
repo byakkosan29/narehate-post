@@ -876,6 +876,21 @@
       enterRoom('teller');
     });
   });
+  // <Start> ROOMS IN THE MENU: the bottom dock is gone, the hotspots and this list open the rooms
+  (function buildMenuRooms() {
+    const box = document.getElementById('account-rooms');
+    if (!box) return;
+    Object.keys(ROOMS).forEach((key) => {
+      const room = ROOMS[key];
+      const item = el('button', { type: 'button', role: 'menuitem', class: 'account-item', 'data-room': key }, [
+        el('span', { text: room.title }),
+        room.staff ? el('small', { class: 'account-staff', text: 'Staff' }) : null
+      ]);
+      item.addEventListener('click', () => { setMenu(false); goToRoom(key); });
+      box.appendChild(item);
+    });
+  })();
+  // <Finish> ROOMS IN THE MENU
   // <Finish> ACCOUNT MENU
 
   function hintSpots() {
@@ -1002,10 +1017,31 @@
     notices: 'Announcements from the post office: opening times, issue dates and news from the town. The next issue is always announced here first.',
     dispatch: 'Once a letter is sealed it passes through Central Dispatch: packed, handed to the courier, then delivered to your door. Follow your own from the Teller.'
   };
+  const ROOM_HEAD = {
+    map: 'Where does the post come from?',
+    archives: 'What has already reached you?',
+    notices: 'What is the post office saying?',
+    museum: 'What was left in the post?',
+    dispatch: 'Where is my letter now?'
+  };
+  const ROOM_NUM = { map: '01', teller: '02', archives: '03', notices: '04', museum: '05', dispatch: '06' };
+  // The four corners every room shares with the Teller: identity, room number, footer line.
+  function roomHud(key) {
+    const room = ROOMS[key];
+    return el('div', { class: 'room-hud' }, [
+      el('div', { class: 'hud-id' }, [
+        el('span', { class: 'hud-kicker', text: 'Narehate Postal Service' }),
+        el('h1', { class: 'hud-title', text: room.title }),
+        el('span', { class: 'hud-dept', text: room.dept })
+      ]),
+      el('div', { class: 'hud-num' }, [el('span', { text: ROOM_NUM[key] || '' }), el('small', { text: 'Central Office' })]),
+      el('p', { class: 'hud-foot', text: 'Narehate Postal Service \u00b7 ' + room.dept })
+    ]);
+  }
   function stageEl(key, children, extraClass) {
     const room = ROOMS[key];
     return el('div', { class: 'room-stage ui on-dark' + (extraClass ? ' ' + extraClass : '') }, [
-      el('h2', { class: 'stage-title', text: room.title }),
+      el('h2', { class: 'stage-title', text: ROOM_HEAD[key] || room.title }),
       el('p', { class: 'stage-intro', text: ROOM_INTRO[key] || room.desc })
     ].concat(children || []));
   }
@@ -1039,6 +1075,7 @@
     holder.appendChild(room.art ? el('div', { class: 'room-art', style: "background-image:url('" + room.art + "')" }) : borrowedView(key));
     applyRoomLook();
     holder.appendChild(el('div', { class: 'room-shade' }));
+    holder.appendChild(roomHud(key)); // <Start>/<Finish> TELLER CORNERS
 
     if (key === 'notices') {
       const board = el('div', { class: 'notice-board', role: 'list' }, [el('p', { class: 'room-note-loading', text: '' })]);

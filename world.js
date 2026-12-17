@@ -903,7 +903,8 @@
       const spot = document.querySelector('.hotspot[data-room="' + key + '"]');
       const btn = el('button', { type: 'button', class: 'dock-chip', 'data-room': key, title: room.desc }, [
         el('span', { class: 'dock-num', text: room.staff ? 'Staff' : String(++n).padStart(2, '0') }),
-        el('span', { class: 'dock-name', text: room.title })
+        el('span', { class: 'dock-name', text: room.title }),
+        el('span', { class: 'dock-desc', text: room.desc }) // <Start>/<Finish> LOBBY: counter-card style
       ]);
       if (room.staff) btn.setAttribute('aria-label', room.title + ', staff only');
       if (spot) {
@@ -1003,7 +1004,7 @@
   };
   function stageEl(key, children, extraClass) {
     const room = ROOMS[key];
-    return el('div', { class: 'stage ui on-dark' + (extraClass ? ' ' + extraClass : '') }, [
+    return el('div', { class: 'room-stage ui on-dark' + (extraClass ? ' ' + extraClass : '') }, [
       el('h2', { class: 'stage-title', text: room.title }),
       el('p', { class: 'stage-intro', text: ROOM_INTRO[key] || room.desc })
     ].concat(children || []));

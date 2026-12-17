@@ -737,3 +737,37 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .account-menu.ui-glass { box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.85); }
 .notice-next.ui-glass { border-radius: 8px; }
 /* <Finish> GLASS */
+
+
+/* <Start> STAGE — the Teller counter pattern for every room */
+.stage { height: auto; align-content: start; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(92vw, 780px); max-height: 86vh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 18px; justify-items: center; text-align: center; padding: 6px 4px; animation: stage-in 0.8s var(--ease-out) 0.25s both; scrollbar-width: none; }
+.stage::-webkit-scrollbar { display: none; }
+@keyframes stage-in { from { opacity: 0; transform: translate(-50%, -46%); } }
+.stage.is-top { top: calc(var(--lobby-top, 88px) + 28px); transform: translateX(-50%); max-height: 34vh; overflow: visible; }
+@keyframes stage-in-top { from { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+.stage.is-top { animation-name: stage-in-top; }
+.stage-title { margin: 0; font-family: var(--ui-display); font-weight: 600; font-size: clamp(26px, 3.4vw, 42px); letter-spacing: 0.08em; line-height: 1.15; text-wrap: balance; color: #f6ecd8; text-shadow: 0 2px 2px rgba(0, 0, 0, 0.6), 0 8px 34px rgba(0, 0, 0, 0.8); }
+.stage-intro { margin: 0; max-width: 56ch; font-family: var(--ui-text); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.55; color: #f0e4ca; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.8); }
+.stage-note { margin: 0; padding-top: 10px; max-width: 60ch; font-family: var(--ui-text); font-size: 1rem; color: rgba(240, 228, 202, 0.88); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); border-top: 1px solid rgba(226, 196, 140, 0.28); }
+.stage-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; width: 100%; }
+.stage-cards.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 540px; }
+.stage-card { align-self: stretch; position: relative; display: grid; align-content: start; gap: 6px; min-height: 108px; padding: 18px 18px; text-align: left; cursor: pointer; color: #f6ecd8; border: 1px solid rgba(226, 196, 140, 0.38); border-radius: 8px; background: linear-gradient(180deg, rgba(34, 26, 19, 0.58), rgba(20, 15, 11, 0.7)); box-shadow: 0 1px 0 rgba(255, 244, 220, 0.08) inset, 0 14px 34px -14px rgba(0, 0, 0, 0.8); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: transform 220ms var(--ease-out), border-color 220ms var(--ease-out), background 220ms var(--ease-out); font: inherit; }
+.stage-card::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(226, 196, 140, 0.16); border-radius: 4px; pointer-events: none; }
+.stage-card:hover { transform: translateY(-2px); border-color: rgba(226, 196, 140, 0.8); background: linear-gradient(180deg, rgba(46, 35, 25, 0.6), rgba(26, 19, 14, 0.72)); }
+.stage-card:active { transform: scale(0.98); }
+.stage-card:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3px; }
+.stage-card-name { font-family: var(--ui-display); font-weight: 600; font-size: 1.1rem; letter-spacing: 0.08em; }
+.stage-card-text { font-family: var(--ui-text); font-size: 1.05rem; line-height: 1.4; color: rgba(240, 228, 202, 0.88); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.stage .archive-body { width: 100%; text-align: left; }
+.stage .archive-issue { background: linear-gradient(180deg, rgba(34, 26, 19, 0.66), rgba(20, 15, 11, 0.78)); border-color: rgba(226, 196, 140, 0.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #f6ecd8; --ui-ink: #f6ecd8; --ui-ink-2: rgba(240, 228, 202, 0.86); --ui-ink-3: rgba(240, 228, 202, 0.72); --ui-rule: rgba(226, 196, 140, 0.2); }
+.stage .ui-seal { text-shadow: none; }
+.notice-board.has-next { top: 64%; max-height: 50vh; }
+@media (max-width: 760px) {
+  .stage { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-height: 78vh; gap: 14px; animation-name: stage-in-up; }
+  @keyframes stage-in-up { from { opacity: 0; transform: translateX(-50%) translateY(24px); } }
+  .stage.is-top { top: calc(var(--lobby-top, 88px) + 14px); bottom: auto; animation-name: stage-in-top; }
+  .stage-cards, .stage-cards.is-two { grid-template-columns: 1fr; }
+  .stage-card { min-height: 0; }
+  .notice-board.has-next { top: 66%; max-height: 52vh; }
+}
+/* <Finish> STAGE */

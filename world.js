@@ -1026,6 +1026,28 @@
   };
   const ROOM_NUM = { map: '01', teller: '02', archives: '03', notices: '04', museum: '05', dispatch: '06' };
   // The four corners every room shares with the Teller: identity, room number, footer line.
+  // <Start> FOOTER ROOM LINKS: plain text, one row, no cards
+  const LINK_ORDER = ['map', 'teller', 'archives', 'notices', 'museum', 'dispatch'];
+  function roomLinks(current, go) {
+    const nav = el('nav', { class: 'room-links', 'aria-label': 'Rooms' });
+    LINK_ORDER.forEach((key, i) => {
+      if (i) nav.appendChild(el('span', { class: 'room-links-dot', 'aria-hidden': 'true', text: '\u00b7' }));
+      if (key === current) nav.appendChild(el('span', { class: 'room-link is-current', 'aria-current': 'page', text: ROOMS[key].title }));
+      else nav.appendChild(el('a', { class: 'room-link', href: '#room=' + key, text: ROOMS[key].title, onclick: (e) => { e.preventDefault(); go(key); } }));
+    });
+    return nav;
+  }
+  function inRoomGo(key) { if (state.scene === 'room') switchRoom(key); else goToRoom(key); }
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || !event.data || typeof event.data.room !== 'string') return;
+    const key = event.data.room;
+    if (LINK_ORDER.indexOf(key) < 0 || key === state.room) return;
+    if (state.scene === 'room') switchRoom(key);
+  });
+  const lobbyLinks = $('lobby-links');
+  if (lobbyLinks) lobbyLinks.appendChild(roomLinks(null, goToRoom));
+  // <Finish> FOOTER ROOM LINKS
+
   function roomHud(key) {
     const room = ROOMS[key];
     return el('div', { class: 'room-hud' }, [
@@ -1035,7 +1057,8 @@
         el('span', { class: 'hud-dept', text: room.dept })
       ]),
       el('div', { class: 'hud-num' }, [el('span', { text: ROOM_NUM[key] || '' }), el('small', { text: 'Central Office' })]),
-      el('p', { class: 'hud-foot', text: 'Narehate Postal Service \u00b7 ' + room.dept })
+      el('p', { class: 'hud-foot', text: 'Narehate Postal Service \u00b7 ' + room.dept }),
+      roomLinks(key, inRoomGo)
     ]);
   }
   function stageEl(key, children, extraClass) {

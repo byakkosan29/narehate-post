@@ -619,3 +619,19 @@
   if (sessionToken()) loadMail(true).catch(function () { /* the badge is a nicety */ });
 
 })();
+
+/* <Start> FOOTER ROOM LINKS */
+(function () {
+  var rooms = [['map', 'Map Room'], ['teller', 'Teller'], ['archives', 'Archives'], ['notices', 'Notice Board'], ['museum', 'Museum'], ['dispatch', 'Central Dispatch']];
+  var nav = document.getElementById('room-links');
+  if (!nav) return;
+  rooms.forEach(function (r, i) {
+    if (i) { var dot = document.createElement('span'); dot.className = 'room-links-dot'; dot.setAttribute('aria-hidden', 'true'); dot.textContent = '\u00b7'; nav.appendChild(dot); }
+    if (r[0] === 'teller') { var cur = document.createElement('span'); cur.className = 'room-link is-current'; cur.setAttribute('aria-current', 'page'); cur.textContent = r[1]; nav.appendChild(cur); return; }
+    var a = document.createElement('a');
+    a.className = 'room-link'; a.href = '#room=' + r[0]; a.textContent = r[1];
+    a.addEventListener('click', function (e) { e.preventDefault(); if (window.parent !== window) window.parent.postMessage({ room: r[0] }, location.origin); });
+    nav.appendChild(a);
+  });
+})();
+/* <Finish> FOOTER ROOM LINKS */

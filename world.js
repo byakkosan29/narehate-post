@@ -1000,8 +1000,8 @@
     scenes.room.classList.toggle('has-own-back', !!room.ownBack);
 
     if (room.path) {
-      const tab = key === 'teller' && state.tellerTab ? '?tab=' + encodeURIComponent(state.tellerTab) : '';
-      state.tellerTab = null;
+      const tab = key === 'teller' && state.tellerTab ? '?tab=' + encodeURIComponent(state.tellerTab) + (state.tellerLetter ? '&letter=' + encodeURIComponent(state.tellerLetter) : '') : '';
+      state.tellerTab = null; state.tellerLetter = null;
       const frame = el('iframe', { class: 'room-frame', src: room.path + tab, title: room.title });
       holder.appendChild(frame);
       await Promise.race([new Promise((r) => frame.addEventListener('load', r, { once: true })), new Promise((r) => setTimeout(r, 1400))]);
@@ -1046,10 +1046,55 @@
       return;
     }
 
+    // <Start> ARCHIVES — the issues a reader has received, filed on a shelf
+    if (key === 'archives') {
+      const sheet = el('div', { class: 'archive-sheet ui ui-sheet' }, [
+        el('div', { class: 'archive-head' }, [
+          el('div', { class: 'eyebrow', text: room.dept }),
+          el('h2', { text: room.title })
+        ]),
+        el('div', { class: 'archive-body', 'aria-live': 'polite' }, [el('div', { class: 'ui-skel', style: 'height:64px' }), el('div', { class: 'ui-skel', style: 'height:64px;margin-top:10px' })])
+      ]);
+      holder.appendChild(sheet);
+      const saved = readSession();
+      api('mymail', { sessionToken: saved && saved.sessionToken }).then((result) => {
+        const body = sheet.querySelector('.archive-body');
+        const mail = (result && result.mail) || [];
+        body.replaceChildren();
+        if (!mail.length) {
+          body.appendChild(el('p', { class: 'archive-empty', text: 'Nothing has been shelved yet. Every issue you receive is filed here, so you can read it again whenever you like.' }));
+          body.appendChild(el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Visit the Teller', onclick: () => switchRoom('teller') }));
+          return;
+        }
+        const groups = new Map();
+        mail.forEach((m) => {
+          const k = m.issue_id || m.issue_number || '0';
+          if (!groups.has(k)) groups.set(k, { number: m.issue_number, title: m.issue_title, letters: [] });
+          groups.get(k).letters.push(m);
+        });
+        Array.from(groups.values()).sort((a, b) => String(b.number).localeCompare(String(a.number))).forEach((g, i) => {
+          const unread = g.letters.filter((l) => !l.read_at).length;
+          body.appendChild(el('details', { class: 'archive-issue', open: i === 0 ? '' : null }, [
+            el('summary', {}, [
+              el('span', { class: 'archive-issue-name' }, [el('strong', { text: 'Issue ' + (g.number || '—') }), g.title ? el('span', { text: g.title }) : null]),
+              el('span', { class: 'archive-issue-meta', text: g.letters.length + (g.letters.length === 1 ? ' letter' : ' letters') + (unread ? ' · ' + unread + ' unread' : '') })
+            ]),
+            el('div', { class: 'archive-letters' }, g.letters.map((l) => el('button', {
+              type: 'button', class: 'archive-letter' + (l.read_at ? '' : ' is-unread'),
+              onclick: () => { state.tellerTab = 'mail'; state.tellerLetter = l.archive_id; switchRoom('teller'); }
+            }, [el('span', { text: l.title || 'Untitled letter' }), el('small', { text: l.date || '' })])))
+          ]));
+        });
+      }).catch((error) => {
+        sheet.querySelector('.archive-body').replaceChildren(el('p', { class: 'archive-empty', text: error.message || 'The archivist could not be reached just now.' }));
+      });
+      return;
+    }
+    // <Finish> ARCHIVES
+
     // <Start> OPENING SOON NOTE (Map Room, Archives, Museum)
     const SOON = {
       map: 'The cartographers are still inking the first routes. Charts will be pinned here as each issue goes out.',
-      archives: 'The archivists are cataloguing the old correspondence. Documents will be shelved here as they are cleared for reading.',
       museum: 'The curators are labelling the first objects left in the post. The cases open with the first issue.'
     };
     holder.appendChild(paperNote(room, [

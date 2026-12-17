@@ -679,3 +679,32 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .ink-field > span, .card-eyebrow { font-family: var(--ui-text); font-variant-caps: all-small-caps; text-transform: none; font-size: 15px; letter-spacing: 0.14em; font-weight: 700; color: var(--ui-ink-2); }
 .card-eyebrow { color: var(--ui-wax); }
 .card-status { font-style: italic; font-size: 16px; }
+
+/* <Start> ARCHIVES SHELF */
+.archive-sheet { position: absolute; left: 50%; top: 52%; z-index: 2; width: min(92vw, 640px); max-height: min(76vh, 640px); overflow-y: auto; overscroll-behavior: contain; transform: translate(-50%, -50%); padding: 26px clamp(18px, 3vw, 32px) 22px; animation: note-in 0.9s var(--ease-out) 0.35s both; }
+.archive-sheet > * { position: relative; z-index: 1; }
+.archive-head { text-align: center; margin-bottom: 14px; }
+.archive-head .eyebrow { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-size: 15px; letter-spacing: 0.16em; font-weight: 700; color: var(--ui-wax); }
+.archive-head h2 { margin: 4px 0 0; font-family: var(--ui-display); font-weight: 600; font-size: 28px; letter-spacing: 0.07em; }
+.archive-body { display: grid; gap: 10px; }
+.archive-empty { margin: 8px 0 10px; text-align: center; color: var(--ui-ink-2); }
+.archive-sheet .archive-empty + .ui-btn { justify-self: center; }
+.archive-issue { border: 1px solid var(--ui-rule-strong); border-radius: 8px; background: rgba(255, 251, 240, 0.5); }
+.archive-issue summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 16px; cursor: pointer; list-style: none; }
+.archive-issue summary::-webkit-details-marker { display: none; }
+.archive-issue summary::after { content: ''; flex: none; width: 9px; height: 9px; border-right: 1.6px solid var(--ui-ink-2); border-bottom: 1.6px solid var(--ui-ink-2); transform: rotate(45deg); transition: transform 160ms var(--ease-out); margin-left: 4px; }
+.archive-issue[open] summary::after { transform: rotate(-135deg); }
+.archive-issue summary:focus-visible { outline: 2px solid var(--ui-wax); outline-offset: -2px; border-radius: 8px; }
+.archive-issue-name { display: grid; gap: 0; }
+.archive-issue-name strong { font-family: var(--ui-display); font-weight: 600; letter-spacing: 0.06em; font-size: 1.02rem; }
+.archive-issue-name span { color: var(--ui-ink-2); }
+.archive-issue-meta { margin-left: auto; font-size: 0.98rem; color: var(--ui-ink-2); text-align: right; }
+.archive-letters { display: grid; border-top: 1px solid var(--ui-rule); }
+.archive-letter { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px 8px 28px; border: 0; background: transparent; color: var(--ui-ink); font: inherit; font-size: 1.1rem; text-align: left; cursor: pointer; position: relative; transition: background 120ms; }
+.archive-letter + .archive-letter { border-top: 1px solid var(--ui-rule); }
+.archive-letter:hover, .archive-letter:focus-visible { background: rgba(142, 42, 34, 0.08); outline: none; }
+.archive-letter small { color: var(--ui-ink-3); font-size: 0.95rem; white-space: nowrap; }
+.archive-letter.is-unread { font-weight: 700; }
+.archive-letter.is-unread::before { content: ''; position: absolute; left: 11px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--ui-wax); }
+@media (max-width: 700px) { .archive-sheet { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-height: 70vh; } @keyframes note-in { from { opacity: 0; transform: translateX(-50%) translateY(40px); } } }
+/* <Finish> ARCHIVES SHELF */

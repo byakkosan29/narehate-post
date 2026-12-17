@@ -18,6 +18,7 @@
   document.body.appendChild(panel);
   let opener = null;
   let current = null;           // 'mail' | 'subscription' | 'dispatch'
+  let wantedLetter = new URLSearchParams(location.search).get('letter');
   let mailCache = null;         // list of letters, kept so the inbox does not reload
   let toastTimer = null;
 
@@ -248,8 +249,11 @@
     paintList(null);
     reader.appendChild(empty('mail', 'Choose a letter', 'Select a letter from the list to read it here.'));
     mount(root);
-    // wide screens open the newest letter straight away
-    if (window.matchMedia('(min-width: 761px)').matches) readLetter(mail[0].archive_id);
+    // opened from the Archives: go straight to that letter; otherwise wide screens open the newest
+    const target = wantedLetter && mail.some((m) => String(m.archive_id) === String(wantedLetter)) ? wantedLetter : null;
+    wantedLetter = null;
+    if (target) readLetter(target);
+    else if (window.matchMedia('(min-width: 761px)').matches) readLetter(mail[0].archive_id);
   }
 
   /* ---------- SUBSCRIPTION ---------- */

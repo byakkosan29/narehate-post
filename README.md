@@ -11,7 +11,7 @@ This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Nare
 | Website | repo root (`index.html`, `world.js`, `world.css`, `rooms/`, `assets/`…) | The office, the door, registration and the Teller room |
 | API | `functions/api/[[path]].js` | Sign-up, sign-in, sessions, subscriptions, letters, dispatch, admin |
 | Database | Cloudflare **D1** (binding `DB`) | Same tables as the old spreadsheet, plus sessions and an email outbox |
-| Admin desk | `/admin/` | Issues, letters, subscribers, the monthly run, paper dispatch, notices |
+| Admin desk (Staff Room) | `/admin/` | Content backend: issues and letters (editor with preview), characters and places, notices, correspondents, subscriptions, the monthly run, email outbox, paper dispatch |
 | Old version | branch `legacy-apps-script-frontend` | The previous site that called Google Apps Script, saved untouched |
 
 ## Databases: live and preview
@@ -95,3 +95,14 @@ wrangler pages dev
 ```
 
 Don't commit `.dev.vars` (it is in `.gitignore`).
+
+
+## Design system (redesign branch)
+
+- `ui.css` holds the shared tokens and components (vellum, ink, brass and wax; buttons, fields, status seals, empty/loading states). The Teller Ledger (`rooms/teller/ledger.css`), the lobby account menu (`world.css`) and the Staff Room (`admin/admin.css`) all use it.
+- Fonts: **Cinzel** (titles only) and **EB Garamond** (everything people read or type), loaded from Google Fonts. Nothing else is downloaded.
+- Background artwork in `assets/environments/` is never modified; all life is layered on top with CSS and JS.
+
+## Content backend (Staff Room)
+
+Everything is checked on the server against `ADMIN_TOKEN`. The extra actions live in `functions/_lib/cms.js`: list/save/delete for characters and places, list/delete for notices, delete for letters and issues, and a read-only list of correspondents. A letter or issue that has already reached a reader's My Mail (or a paper dispatch) cannot be deleted; set it to Draft or Archived instead. Characters and places that letters use can be set to Inactive instead of deleted.

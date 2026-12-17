@@ -545,6 +545,34 @@
     el.classList.toggle('is-calm', !!calmTone);
   }
 
+  // <Start> FORM POLISH: show/hide password, invalid-field marks, remembered identifier
+  const LAST_ID_KEY = 'NAREHATE_LAST_IDENTIFIER';
+  function addPasswordToggle(input) {
+    if (!input || input.dataset.toggle) return;
+    input.dataset.toggle = '1';
+    const wrap = el('span', { class: 'pw-wrap' });
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const button = el('button', { type: 'button', class: 'pw-toggle', 'aria-label': 'Show password', 'aria-pressed': 'false', text: 'Show' });
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', show ? 'true' : 'false');
+    });
+    wrap.appendChild(button);
+  }
+  function markInvalid(input, on) { if (input) { if (on) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); } }
+  ['login-identifier', 'login-password', 'reg-name', 'reg-username', 'reg-password', 'reg-email', 'reg-dob', 'reg-gender'].forEach((id) => {
+    const input = $(id);
+    if (input) ['input', 'change'].forEach((evt) => input.addEventListener(evt, () => markInvalid(input, false)));
+  });
+  addPasswordToggle($('login-password'));
+  addPasswordToggle($('reg-password'));
+  try { const lastId = localStorage.getItem(LAST_ID_KEY); if (lastId && !$('login-identifier').value) $('login-identifier').value = lastId; } catch (error) { /* private mode */ }
+  // <Finish> FORM POLISH
+
   $('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (state.busy) return;
@@ -552,8 +580,8 @@
     const password = $('login-password').value;
     const status = $('login-status');
     let walkIn = false;
-    if (!identifier) return setStatus(status, 'Write your username, email or phone first.');
-    if (!password) return setStatus(status, 'The password line is still empty.');
+    if (!identifier) { markInvalid($('login-identifier'), true); $('login-identifier').focus(); return setStatus(status, 'Write your username, email or phone first.'); }
+    if (!password) { markInvalid($('login-password'), true); $('login-password').focus(); return setStatus(status, 'The password line is still empty.'); }
     state.busy = true;
     $('login-submit').disabled = true;
     setStatus(status, 'The clerk is checking the registry…', true);
@@ -569,6 +597,7 @@
       }
       saveSession(result);
       state.user = result.user;
+      try { localStorage.setItem(LAST_ID_KEY, identifier); } catch (error) { /* private mode */ }
       $('login-password').value = '';
       setStatus(status, 'Admitted.', true);
       $('gate-card').classList.add('is-admitted');
@@ -576,6 +605,7 @@
       await closeCard();
       walkIn = true;
     } catch (error) {
+      markInvalid($('login-password'), true);
       setStatus(status, error.message);
     } finally {
       state.busy = false;
@@ -706,6 +736,7 @@
     let walkIn = false;
     const problem = validateRegistration(data, googleMode);
     if (problem) {
+      markInvalid($(problem[0]), true);
       setStatus(status, problem[1]);
       $(problem[0]).focus({ preventScroll: true });
       return;

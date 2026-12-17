@@ -664,3 +664,18 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .notice p { font-size: 17px; }
 @media (max-width: 700px) { .room-note h2 { font-size: 24px; } .room-note p { font-size: 18px; } }
 /* <Finish> ROOM NOTES */
+
+/* <Start> FORM POLISH */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 64px; }
+.pw-toggle { position: absolute; right: 0; bottom: 4px; min-height: 36px; padding: 0 10px; border: 0; background: transparent; cursor: pointer; font-family: var(--ui-text); font-variant-caps: all-small-caps; letter-spacing: 0.12em; font-weight: 700; font-size: 15px; color: var(--ui-wax); }
+.pw-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pw-toggle:focus-visible { outline: 2px solid var(--ui-wax); outline-offset: 1px; border-radius: 3px; }
+.ink-field input[aria-invalid='true'] { background-image: linear-gradient(var(--ui-wax), var(--ui-wax)), linear-gradient(var(--ui-wax), var(--ui-wax)); }
+.sheet-field input[aria-invalid='true'], .sheet-field select[aria-invalid='true'] { box-shadow: 0 2px 0 var(--ui-wax); }
+.card-status { font-family: var(--ui-text); font-size: 17px; color: var(--ui-wax); }
+.card-status.is-calm { color: var(--ui-ink-2); }
+/* <Finish> FORM POLISH */
+.ink-field > span, .card-eyebrow { font-family: var(--ui-text); font-variant-caps: all-small-caps; text-transform: none; font-size: 15px; letter-spacing: 0.14em; font-weight: 700; color: var(--ui-ink-2); }
+.card-eyebrow { color: var(--ui-wax); }
+.card-status { font-style: italic; font-size: 16px; }

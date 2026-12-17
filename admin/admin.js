@@ -264,8 +264,8 @@
 
   /* ---------- issues & letters ---------- */
   async function loadIssues() {
-    const [issues, cast] = await Promise.all([api('adminissues'), loadCastData()]);
-    state.issues = issues.issues; state.letters = issues.letters;
+    const [issues, cast, site] = await Promise.all([api('adminissues'), loadCastData(), api('sitesettings').catch(() => ({}))]);
+    state.issues = issues.issues; state.letters = issues.letters; state.nextDate = site.nextIssueDate || '';
     if (state.issueId === null && state.issues.length) state.issueId = state.issues[0].issue_id;
     if (state.issueId && !state.issues.some((i) => i.issue_id === state.issueId)) state.issueId = state.issues[0] ? state.issues[0].issue_id : null;
     renderIssues();
@@ -292,16 +292,21 @@
       detail.replaceChildren(issueForm(null));
       return;
     }
-    detail.replaceChildren(issuePanel(issue), lettersPanel(issue));
+    detail.replaceChildren(stepper(issue), issuePanel(issue), lettersPanel(issue));
     if (state.letterEdit) detail.appendChild(letterEditor(issue));
+    detail.appendChild(publishPanel(issue));
   }
 
+  function suggestNumber() {
+    const nums = state.issues.map((i) => parseInt(i.issue_number, 10)).filter((n) => !isNaN(n));
+    return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
+  }
   function issueForm(issue) {
     const form = el('form', { class: 'form', novalidate: true }, [
       el('input', { type: 'hidden', name: 'issue_id', value: issue ? issue.issue_id : '' }),
-      field('Issue number', input('issue_number', issue && issue.issue_number, { placeholder: '001', required: true, class: 'ui-input' })),
+      field('Issue number', input('issue_number', issue ? issue.issue_number : suggestNumber(), { placeholder: '001', required: true, class: 'ui-input' })),
       field('Title', input('title', issue && issue.title, { required: true })),
-      field('Release date', input('release_date', issue && issue.release_date, { type: 'date' })),
+      field('Release date', input('release_date', issue ? issue.release_date : state.nextDate, { type: 'date' })),
       field('Status', select('status', [['DRAFT', 'Draft'], ['PUBLISHED', 'Published'], ['ARCHIVED', 'Archived']], issue ? issue.status : 'DRAFT')),
       field('Description', el('textarea', { class: 'ui-textarea', name: 'description', rows: 3, text: issue ? issue.description || '' : '' }), true),
       field('Price shown to readers', input('price', issue && issue.price)),
@@ -326,6 +331,64 @@
     });
     return issue ? form : el('div', { class: 'panel' }, [el('h3', { text: 'New issue' }), form]);
   }
+
+  // <Start> GUIDED ISSUE: steps strip, whole-issue preview and a publish checklist
+  function readiness(issue) {
+    const own = state.letters.filter((l) => l.issue_id === issue.issue_id);
+    const checks = [
+      [!!issue.release_date, 'It has a release date'],
+      [own.length > 0, 'It has at least one letter'],
+      [own.length > 0 && own.every((l) => l.character_id && l.location_id), 'Every letter has a character and a place'],
+      [own.length > 0 && own.every((l) => l.body && l.body.trim()), 'Every letter has text']
+    ];
+    const drafts = own.filter((l) => l.status !== 'PUBLISHED').length;
+    return { own, checks, drafts, ok: checks.every((c) => c[0]) };
+  }
+  function stepper(issue) {
+    const r = readiness(issue);
+    const done = [true, r.own.length > 0, r.ok, issue.status === 'PUBLISHED' && !r.drafts];
+    const labels = ['Details', 'Letters', 'Check', 'Publish'];
+    const current = done.indexOf(false);
+    return el('ol', { class: 'steps', 'aria-label': 'Steps for this issue' }, labels.map((l, i) =>
+      el('li', { class: (done[i] ? 'is-done ' : '') + (i === current ? 'is-current' : ''), 'aria-current': i === current ? 'step' : null }, [el('span', { class: 'step-n', text: done[i] ? '\u2713' : String(i + 1) }), l])));
+  }
+  function letterPreview(issue, letter) {
+    const ch = state.characters.find((c) => c.character_id === letter.character_id);
+    const lo = state.locations.find((x) => x.location_id === letter.location_id);
+    return el('article', { class: 'preview' }, [
+      el('p', { class: 'ui-label', text: 'Issue ' + issue.issue_number + ' \u00b7 ' + issue.title }),
+      el('h4', { text: letter.title || 'Untitled letter' }),
+      (ch || lo) ? el('p', { class: 'from', text: (ch ? 'From ' + ch.name : '') + (ch && lo ? ' \u00b7 ' : '') + (lo ? lo.name : '') }) : null,
+      el('hr', { class: 'ui-rule is-ornate' }),
+      el('div', { class: 'body', text: letter.body || '(no text yet)' })
+    ]);
+  }
+  function publishPanel(issue) {
+    const r = readiness(issue);
+    const wrap = el('div', { class: 'panel publish' }, [
+      el('div', { class: 'panel-head' }, [el('h3', { text: 'Check and publish' }),
+        el('button', { type: 'button', class: 'ui-btn is-small', text: state.previewIssue === issue.issue_id ? 'Hide preview' : 'Preview the whole issue', onclick: () => { state.previewIssue = state.previewIssue === issue.issue_id ? null : issue.issue_id; renderIssues(); } })]),
+      el('ul', { class: 'checklist' }, r.checks.map(([ok, text]) => el('li', { class: ok ? 'is-ok' : 'is-todo' }, [el('span', { 'aria-hidden': 'true', text: ok ? '\u2713' : '\u25CB' }), el('span', { class: 'ui-sr', text: ok ? 'Done: ' : 'To do: ' }), text])))
+    ]);
+    if (state.previewIssue === issue.issue_id) wrap.appendChild(el('div', { class: 'preview-list ui-sheet paper' }, r.own.length ? r.own.map((l) => letterPreview(issue, l)) : [el('p', { class: 'ui-muted', text: 'No letters to preview yet.' })]));
+    const already = issue.status === 'PUBLISHED' && !r.drafts;
+    wrap.appendChild(el('div', { class: 'form-actions' }, [
+      el('button', { type: 'button', class: 'ui-btn is-primary', disabled: !r.ok || already, text: already ? 'Published' : 'Publish this issue', onclick: async () => {
+        const n = r.drafts;
+        if (!(await confirmDialog('Publish issue ' + issue.issue_number + '?', 'The issue and ' + (n ? n + (n === 1 ? ' draft letter' : ' draft letters') : 'all its letters') + ' become PUBLISHED. Published letters go out in the monthly run.', 'Publish', false))) return;
+        guard(async () => {
+          for (const l of r.own.filter((x) => x.status !== 'PUBLISHED')) {
+            await api('adminlettersave', { letter: { letter_id: l.letter_id, issue_id: issue.issue_id, title: l.title, body: l.body, type: l.type, status: 'PUBLISHED', character_id: l.character_id || '', location_id: l.location_id || '' } });
+          }
+          await api('adminissuesave', { issue: Object.assign({}, issue, { status: 'PUBLISHED' }) });
+          flash('Issue ' + issue.issue_number + ' is published.'); await loadIssues();
+        }, null);
+      } }),
+      r.ok ? null : el('span', { class: 'ui-hint', text: 'Finish the items above to publish.' })
+    ]));
+    return wrap;
+  }
+  // <Finish> GUIDED ISSUE
 
   function issuePanel(issue) {
     const wrap = el('div', { class: 'panel' });

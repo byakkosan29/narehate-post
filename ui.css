@@ -102,6 +102,30 @@
     linear-gradient(var(--ui-rule-strong), var(--ui-rule-strong)) 100% 50% / calc(50% - 14px) 1px no-repeat;
   position: relative; }
 .ui-rule.is-ornate::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; transform: translate(-50%, -50%) rotate(45deg); background: var(--ui-brass); }
+
+/* <Start> GLASS — the in-scene surface, same as the Teller counter cards.
+   Dark translucent panel, gold hairlines, light text. A `.parchment` child
+   (a letter) restores the dark-ink-on-vellum values. */
+.ui-glass {
+  /* the host sets its own position (absolute in a room, relative in a flow) */
+  --ui-ink: #f6ecd8; --ui-ink-2: rgba(240, 228, 202, 0.82); --ui-ink-3: rgba(240, 228, 202, 0.58);
+  --ui-rule: rgba(226, 196, 140, 0.2); --ui-rule-strong: rgba(226, 196, 140, 0.42);
+  --ui-soft: rgba(255, 244, 220, 0.045);
+  color: var(--ui-ink);
+  border: 1px solid rgba(226, 196, 140, 0.38);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(34, 26, 19, 0.88), rgba(20, 15, 11, 0.92));
+  box-shadow: 0 1px 0 rgba(255, 244, 220, 0.08) inset, 0 24px 60px -18px rgba(0, 0, 0, 0.85);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.ui-glass:not([class*='room-note']):not([class*='archive-sheet']):not([class*='notice-next']):not([class*='account-menu']) { position: relative; }
+.ui-glass::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgba(226, 196, 140, 0.16); border-radius: 4px; pointer-events: none; }
+.ui-glass .parchment {
+  --ui-ink: #2b1c12; --ui-ink-2: #5b4433; --ui-ink-3: #7a6250;
+  --ui-rule: rgba(95, 66, 38, 0.28); --ui-rule-strong: rgba(95, 66, 38, 0.55);
+  --ui-vellum: #f0e4ca; --ui-vellum-2: #e7d6b4; --ui-soft: rgba(255, 251, 240, 0.55);
+}
+/* <Finish> GLASS */
 /* <Finish> SURFACE */
 
 /* <Start> BUTTONS — one shape everywhere */

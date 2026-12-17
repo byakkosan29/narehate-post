@@ -722,3 +722,18 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 
 .notice-board.has-next { top: 61%; max-height: 64vh; }
 @media (max-width: 760px) { .notice-board.has-next { top: 63%; max-height: 66vh; } }
+
+
+/* <Start> GLASS — every in-scene panel shares the Teller counter surface */
+.room-note.ui-glass { transform: translate(-50%, -50%); padding: 28px 28px 24px; }
+.room-note.ui-glass::before { left: auto; top: auto; width: auto; height: auto; margin: 0; inset: 5px; border: 1px solid rgba(226, 196, 140, 0.16); border-radius: 4px; background: none; box-shadow: none; }
+@media (max-width: 700px) { .room-note.ui-glass { transform: translateX(-50%); } }
+.ui-glass .eyebrow, .archive-head .eyebrow, .room-note .eyebrow { color: var(--ui-gold); }
+.archive-issue { background: var(--ui-soft, rgba(255, 244, 220, 0.045)); }
+.archive-issue summary:focus-visible { outline-color: var(--ui-gold); }
+.archive-letter:hover, .archive-letter:focus-visible { background: rgba(226, 196, 140, 0.1); }
+.archive-letter.is-unread::before { background: var(--ui-gold); }
+.account-item:hover, .account-item:focus-visible { background: rgba(226, 196, 140, 0.12); color: var(--ui-gold); }
+.account-menu.ui-glass { box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.85); }
+.notice-next.ui-glass { border-radius: 8px; }
+/* <Finish> GLASS */

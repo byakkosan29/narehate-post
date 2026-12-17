@@ -381,20 +381,19 @@
         <div
           id="teller-panel"
           class="teller-panel ui"
-          role="dialog"
-          aria-modal="true"
+          role="region"
           aria-labelledby="ledger-title"
           hidden
         >
-          <div class="ledger ui-sheet">
+          <div class="ledger ui-glass on-dark">
             <header class="ledger-head">
               <div class="ledger-top">
                 <div>
                   <h3 id="ledger-title" class="ledger-title ui-title">The Teller&rsquo;s Ledger</h3>
                   <p class="ledger-sub">Correspondence Department</p>
                 </div>
-                <button type="button" id="ledger-close" class="ledger-close" aria-label="Close the ledger">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+                <button type="button" id="ledger-close" class="ledger-close ui-btn is-quiet is-small" aria-label="Back to the counter">
+                  <span aria-hidden="true">&larr;</span> Counter
                 </button>
               </div>
               <div class="ledger-tabs" role="tablist" aria-label="Teller services">

@@ -133,6 +133,7 @@
     if (panel.hidden) {
       opener = document.activeElement;
       panel.hidden = false;
+      document.body.classList.add('ledger-open'); // <Start>/<Finish> IN-SCENE: the counter steps back
     }
     if (name === current && !force && body.firstChild && !body.querySelector('[aria-busy="true"]')) return;
     setTab(name);
@@ -144,12 +145,12 @@
 
   function close() {
     panel.hidden = true;
+    document.body.classList.remove('ledger-open');
     current = null;
     if (opener && opener.focus) opener.focus();
   }
 
   closeButton.addEventListener('click', close);
-  panel.addEventListener('mousedown', function (event) { if (event.target === panel) close(); });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !panel.hidden) close();
   });
@@ -198,7 +199,7 @@
     }
     const root = el('div', { class: 'mail' });
     const list = el('div', { class: 'mail-list', role: 'list', 'aria-label': 'Your letters' });
-    const reader = el('div', { class: 'mail-reader is-placeholder', 'aria-live': 'polite' });
+    const reader = el('div', { class: 'mail-reader ui-sheet parchment is-placeholder', 'aria-live': 'polite' });
     root.appendChild(list);
     root.appendChild(reader);
 
@@ -219,7 +220,7 @@
     async function readLetter(id) {
       paintList(id);
       root.classList.add('is-reading');
-      reader.className = 'mail-reader';
+      reader.className = 'mail-reader ui-sheet parchment';
       reader.replaceChildren(el('div', { class: 'ui-skel', style: 'height:34px;width:60%' }), el('div', { class: 'ui-skel', style: 'height:180px' }));
       try {
         const letter = (await api('letterread', { archiveId: id })).letter;

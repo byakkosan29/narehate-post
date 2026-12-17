@@ -59,38 +59,32 @@
 
 /* <Start> LEDGER — the panel */
 .teller-panel {
-  position: fixed; inset: 0; z-index: 50;
-  display: grid; place-items: center;
-  padding: clamp(10px, 3vw, 32px);
-  background: rgba(10, 7, 5, 0.58);
-  backdrop-filter: blur(3px);
-  animation: ledger-veil var(--ui-base) var(--ui-out);
+  /* In the scene, not over it: no veil, no backdrop. The art stays visible around the glass. */
+  position: fixed; z-index: 50;
+  inset: clamp(112px, 15vh, 150px) clamp(12px, 5vw, 72px) clamp(52px, 8vh, 70px);
+  display: grid; place-items: stretch center;
+  pointer-events: none;
 }
 .teller-panel[hidden] { display: none; }
-@keyframes ledger-veil { from { opacity: 0; } }
+body .teller-content { transition: opacity var(--ui-base) var(--ui-out), transform var(--ui-base) var(--ui-out); }
+body.ledger-open .teller-content { opacity: 0; visibility: hidden; transform: translate(-50%, -48%); pointer-events: none; }
 
 .ledger {
-  width: min(1040px, 100%);
-  height: min(780px, 100%);
+  pointer-events: auto;
+  width: min(1060px, 100%);
+  height: 100%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
-  animation: ledger-rise 280ms var(--ui-out);
+  animation: ledger-rise 300ms var(--ui-out);
 }
-@keyframes ledger-rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+@keyframes ledger-rise { from { opacity: 0; transform: translateY(18px); } }
 
 .ledger-head { position: relative; z-index: 1; padding: 20px 26px 0; display: grid; gap: 14px; }
 .ledger-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ledger-title { font-size: clamp(1.05rem, 2.4vw, 1.35rem); }
 .ledger-sub { margin: 2px 0 0; font-size: 1rem; color: var(--ui-ink-2); }
-.ledger-close {
-  flex: none; width: 44px; height: 44px; display: grid; place-items: center;
-  border: 1px solid transparent; border-radius: var(--ui-radius); background: transparent; color: var(--ui-ink-2); cursor: pointer;
-  transition: background var(--ui-fast), color var(--ui-fast), transform var(--ui-fast);
-}
-.ledger-close:hover { background: rgba(142, 42, 34, 0.1); color: var(--ui-wax); }
-.ledger-close:active { transform: scale(0.94); }
-.ledger-close svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.ledger-close { flex: none; }
 
 .ledger-tabs { display: flex; gap: 4px; margin: 0 -8px; border-bottom: 1px solid var(--ui-rule); overflow-x: auto; scrollbar-width: none; }
 .ledger-tabs::-webkit-scrollbar { display: none; }
@@ -185,12 +179,13 @@
 
 /* <Start> PHONE — the ledger becomes a full sheet, the inbox becomes list-then-reader */
 @media (max-width: 760px) {
-  .teller-panel { padding: 0; place-items: stretch; }
-  .ledger { width: 100%; height: 100%; border-radius: 0; }
+  .teller-panel { inset: 112px 0 0 0; }
+  .ledger { width: 100%; border-radius: 14px 14px 0 0; border-bottom: 0; }
   .ledger::before { inset: 4px; }
+  .mail-reader { margin: 0 10px 10px; }
   .ledger-head { padding: 14px 16px 0; gap: 8px; }
   .ledger-tabs { margin: 0 -10px; }
-  .ledger-tab { padding: 0 12px; letter-spacing: 0.1em; }
+  .ledger-tab { padding: 0 9px; letter-spacing: 0.06em; font-size: 1rem; }
   .pane { padding: 18px 16px 28px; }
   .mail { grid-template-columns: 1fr; }
   .mail-list { border-right: 0; padding: 8px 10px 20px; }
@@ -234,3 +229,33 @@ body .back-button { font-family: var(--ui-text); font-variant-caps: all-small-ca
 .ui-input.is-static { display: flex; align-items: center; min-height: 44px; opacity: 0.85; user-select: all; }
 @media (max-width: 760px) { .details { grid-template-columns: 1fr; gap: 20px; } .details .plan-address { grid-template-columns: 1fr; } }
 /* <Finish> PAYMENTS + DETAILS */
+
+
+/* <Start> GLASS — the ledger's parts on the dark surface */
+.ledger .ledger-title { color: #f6ecd8; }
+.ledger .ledger-tab[aria-selected='true'] { color: var(--ui-gold); }
+.ledger .ledger-tab::after { background: var(--ui-gold); }
+.ledger .ledger-tab:hover { color: #f6ecd8; }
+.ledger .mail-item:hover { background: rgba(226, 196, 140, 0.09); }
+.ledger .mail-item[aria-current='true'] { background: rgba(226, 196, 140, 0.14); border-color: var(--ui-rule-strong); box-shadow: none; }
+.ledger .mail-item.is-unread::before { background: var(--ui-gold); box-shadow: 0 0 0 3px rgba(226, 196, 140, 0.2); }
+.ledger .mail-reader { margin: 12px 12px 12px 4px; border-radius: 8px; }
+.ledger .plan-card, .ledger .parcel { background: var(--ui-soft); border-color: var(--ui-rule-strong); }
+.ledger .plan-address { background: var(--ui-soft); border-color: var(--ui-rule); }
+.ledger .pay-card { border-color: var(--ui-gold); }
+.ledger .pay-code { background: rgba(0, 0, 0, 0.32); border-color: var(--ui-rule-strong); color: var(--ui-gold); }
+.ledger .pay-code:hover { background: rgba(0, 0, 0, 0.5); }
+.ledger .plan-confirm { background: rgba(240, 168, 152, 0.08); border-color: rgba(240, 168, 152, 0.45); }
+.ledger .tracking-code code { background: rgba(0, 0, 0, 0.3); }
+.ledger .track li::before { background: var(--ui-night-2); }
+.ledger .mail-reader { --ui-vellum: #f0e4ca; --ui-vellum-2: #e7d6b4; }
+.ledger .track li.is-now { color: var(--ui-gold); }
+.ledger .track li.is-now::before { background: var(--ui-gold); border-color: var(--ui-gold); box-shadow: 0 0 0 5px rgba(226, 196, 140, 0.2); }
+.ledger .track li.is-done::before, .ledger .track li.is-done::after { background: #a9c47f; border-color: #a9c47f; }
+.ledger .track li.is-now::after { background: #a9c47f; }
+.ledger .ui-skel { background: rgba(226, 196, 140, 0.09); }
+/* the letter on parchment: restore the dark-ink look for its own parts */
+.ledger .mail-reader .letter-body::first-letter { color: var(--ui-wax); }
+.ledger .mail-reader .ui-btn { --b-fg: #2b1c12; --b-bd: rgba(95, 66, 38, 0.55); }
+.ledger .mail-reader .ui-btn.is-quiet { --b-fg: #5b4433; --b-bd: transparent; }
+/* <Finish> GLASS */

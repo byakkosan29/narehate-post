@@ -985,7 +985,7 @@
   }
 
   function paperNote(room, extra) {
-    return el('div', { class: 'room-note ui' }, [
+    return el('div', { class: 'room-note ui on-dark ui-glass' }, [
       el('div', { class: 'eyebrow', text: room.dept }),
       el('h2', { text: room.title }),
       el('p', { text: room.desc })
@@ -1018,7 +1018,7 @@
       // <Start> NOTICE BOARD HEADER: next issue date and the Staff Room's intro line
       const nextLine = nextIssueLine();
       if (nextLine || siteText('text_notice_intro')) {
-        holder.appendChild(el('div', { class: 'notice-next ui ui-sheet' }, [
+        holder.appendChild(el('div', { class: 'notice-next ui on-dark ui-glass' }, [
           nextLine ? el('p', { class: 'notice-next-date' }, [el('span', { text: 'Next issue' }), el('strong', { text: nextLine })]) : null,
           siteText('text_notice_intro') ? el('p', { class: 'notice-next-text', text: siteText('text_notice_intro') }) : null
         ].filter(Boolean)));
@@ -1058,7 +1058,7 @@
 
     // <Start> ARCHIVES — the issues a reader has received, filed on a shelf
     if (key === 'archives') {
-      const sheet = el('div', { class: 'archive-sheet ui ui-sheet' }, [
+      const sheet = el('div', { class: 'archive-sheet ui on-dark ui-glass' }, [
         el('div', { class: 'archive-head' }, [
           el('div', { class: 'eyebrow', text: room.dept }),
           el('h2', { text: room.title })

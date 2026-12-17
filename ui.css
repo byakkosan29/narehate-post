@@ -108,15 +108,15 @@
    (a letter) restores the dark-ink-on-vellum values. */
 .ui-glass {
   /* the host sets its own position (absolute in a room, relative in a flow) */
-  --ui-ink: #f6ecd8; --ui-ink-2: rgba(240, 228, 202, 0.82); --ui-ink-3: rgba(240, 228, 202, 0.58);
+  --ui-ink: #f6ecd8; --ui-ink-2: rgba(240, 228, 202, 0.82); --ui-ink-3: rgba(240, 228, 202, 0.72);
   --ui-rule: rgba(226, 196, 140, 0.2); --ui-rule-strong: rgba(226, 196, 140, 0.42);
   --ui-soft: rgba(255, 244, 220, 0.045);
   color: var(--ui-ink);
   border: 1px solid rgba(226, 196, 140, 0.38);
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(34, 26, 19, 0.52), rgba(20, 15, 11, 0.64));
+  background: linear-gradient(180deg, rgba(34, 26, 19, 0.34), rgba(20, 15, 11, 0.46));
   box-shadow: 0 1px 0 rgba(255, 244, 220, 0.1) inset, 0 24px 60px -18px rgba(0, 0, 0, 0.7);
-  -webkit-backdrop-filter: blur(12px) saturate(1.1); backdrop-filter: blur(12px) saturate(1.1);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1); backdrop-filter: blur(16px) saturate(1.1);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .ui-glass:not([class*='room-note']):not([class*='archive-sheet']):not([class*='notice-next']):not([class*='account-menu']) { position: relative; }

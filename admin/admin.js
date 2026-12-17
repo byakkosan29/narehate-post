@@ -115,6 +115,7 @@
     sessionStorage.removeItem(TOKEN_KEY);
     $('#desk').hidden = true;
     $('#lock').hidden = true;
+    $('#quick').hidden = true;
     $('#unlock').hidden = false;
   }
   async function unlock() {
@@ -123,6 +124,7 @@
     $('#unlock-error').hidden = true;
     $('#desk').hidden = false;
     $('#lock').hidden = false;
+    $('#quick').hidden = false;
     show(location.hash.slice(1) || 'overview');
   }
   function unlockError(message) { const box = $('#unlock-error'); box.textContent = message; box.hidden = false; }
@@ -171,7 +173,7 @@
     $('#side').classList.remove('is-open');
     $('#menu-toggle').setAttribute('aria-expanded', 'false');
     if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
-    guard(loaders[tab]);
+    return guard(loaders[tab]);
   }
   window.addEventListener('hashchange', () => { if (!$('#desk').hidden) show(location.hash.slice(1)); });
   $('#menu-toggle').addEventListener('click', () => {
@@ -182,23 +184,83 @@
 
   /* ---------- overview ---------- */
   async function loadOverview() {
-    const { counts, emailReady } = await api('adminoverview');
-    state.counts = counts; state.emailReady = emailReady;
+    const [{ counts, emailReady }, issueData, site] = await Promise.all([api('adminoverview'), api('adminissues'), api('sitesettings')]);
+    state.counts = counts; state.emailReady = emailReady; state.issues = issueData.issues; state.letters = issueData.letters;
     const labels = [['correspondents', 'Correspondents'], ['activeSubscriptions', 'Active subscriptions'], ['pendingSubscriptions', 'Waiting for you'], ['issues', 'Issues'], ['letters', 'Letters'], ['queuedEmails', 'Emails queued']];
     $('#counts').replaceChildren(...labels.map(([k, l]) => el('div', {}, [el('dd', { text: String(counts[k]) }), el('dt', { text: l })])));
     const pending = $('#nav-pending');
     pending.textContent = counts.pendingSubscriptions;
     pending.hidden = !counts.pendingSubscriptions;
 
-    const items = [];
-    if (counts.pendingSubscriptions) items.push(['Subscriptions are waiting for your confirmation', counts.pendingSubscriptions + ' pending. Only ACTIVE subscribers receive the monthly letter.', 'Review', 'subscribers']);
-    if (!counts.issues) items.push(['No issue has been created yet', 'Start with issue 001, then add its letters.', 'Create an issue', 'issues']);
-    if (counts.queuedEmails && emailReady) items.push(['Emails are queued', counts.queuedEmails + ' waiting to be sent.', 'Open the monthly run', 'monthly']);
-    $('#attention').replaceChildren(...(items.length
-      ? items.map(([t, d, b, tab]) => el('div', { class: 'attn' }, [el('div', {}, [el('strong', { text: t }), el('p', { class: 'ui-muted', text: d })]), el('button', { type: 'button', class: 'ui-btn is-small', text: b, onclick: () => show(tab) })]))
-      : [el('div', { class: 'attn is-clear' }, [el('p', { text: 'Nothing needs your attention right now.' })])]));
-    $('#email-state').textContent = emailReady ? 'Email sending is ON.' : 'Email sending is OFF. Emails are queued but nothing is sent until an email service is set up (README → Email sending).';
+    const cards = [];
+    // <Start> TO-DO CARDS
+    const due = site.nextIssueDate ? new Date(site.nextIssueDate + 'T00:00:00') : null;
+    const days = due ? Math.round((due - new Date(new Date().toDateString())) / 86400000) : null;
+    const when = due ? due.toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) + (days === 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ' (in ' + days + ' days)') : 'on the issue day';
+    const latest = state.issues.slice().sort((x, y) => String(y.issue_number).localeCompare(String(x.issue_number), undefined, { numeric: true }))[0];
+    if (!latest) {
+      cards.push(todo('No issue yet', 'The next post goes out ' + when + '. Start with issue 001.', 'Create the first issue', () => openNew('issue'), true));
+    } else {
+      const own = state.letters.filter((l) => l.issue_id === latest.issue_id);
+      const drafts = own.filter((l) => l.status !== 'PUBLISHED').length;
+      const nocast = own.filter((l) => !l.character_id || !l.location_id).length;
+      const problems = [];
+      if (!own.length) problems.push('it has no letters yet');
+      if (drafts) problems.push(drafts + (drafts === 1 ? ' letter is' : ' letters are') + ' still a draft');
+      if (nocast) problems.push(nocast + (nocast === 1 ? ' letter has' : ' letters have') + ' no character or place');
+      if (latest.status !== 'PUBLISHED') problems.push('the issue is not published');
+      const ready = !problems.length;
+      cards.push(todo('Issue ' + latest.issue_number + ' \u00b7 ' + latest.title, 'Next post: ' + when + '. ' + (ready ? 'Everything is ready.' : 'Not ready: ' + problems.join(', ') + '.'),
+        ready ? 'Open issue' : 'Finish it', () => { state.issueId = latest.issue_id; state.letterEdit = null; show('issues'); }, !ready, ready ? 'ok' : 'warn'));
+    }
+    if (counts.pendingSubscriptions) cards.push(todo('Payments waiting', counts.pendingSubscriptions + (counts.pendingSubscriptions === 1 ? ' reader is' : ' readers are') + ' waiting for you to confirm payment.', 'Review', () => show('subscribers'), true, 'warn'));
+    if (counts.queuedEmails && emailReady) cards.push(todo('Emails are queued', counts.queuedEmails + ' waiting to be sent.', 'Open the monthly run', () => show('monthly'), false));
+    // <Finish> TO-DO CARDS
+    $('#todo').replaceChildren(...cards);
+    $('#quick-row').replaceChildren(...QUICK.map(([k, label]) => el('button', { type: 'button', class: 'ui-btn', text: '+ ' + label, onclick: () => openNew(k) })));
+    $('#email-state').textContent = emailReady ? 'Email sending is ON.' : 'Email sending is OFF. Emails are queued but nothing is sent until an email service is set up (README \u2192 Email sending).';
   }
+  function todo(title, text, button, onclick, primary, tone) {
+    return el('div', { class: 'attn ui-glass on-dark' + (tone ? ' is-' + tone : '') }, [
+      el('div', {}, [el('strong', { text: title }), el('p', { class: 'ui-muted', text: text })]),
+      el('button', { type: 'button', class: 'ui-btn is-small' + (primary ? ' is-primary' : ''), text: button, onclick })
+    ]);
+  }
+
+  /* <Start> QUICK ADD: one + New menu, and a helper that opens the right editor */
+  const QUICK = [['issue', 'Issue'], ['letter', 'Letter'], ['notice', 'Notice'], ['character', 'Character'], ['place', 'Place']];
+  async function openNew(kind) {
+    setQuick(false);
+    if (kind === 'issue') {
+      await show('issues'); state.issueId = ''; state.letterEdit = null; renderIssues();
+    } else if (kind === 'letter') {
+      await show('issues');
+      if (!state.issues.length) { flash('Create an issue first, then add its letters.'); state.issueId = ''; renderIssues(); return; }
+      if (!state.issues.some((i) => i.issue_id === state.issueId)) state.issueId = state.issues[0].issue_id;
+      state.letterEdit = {}; state.preview = false; renderIssues();
+      const ed = $('#letter-editor'); if (ed) { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); const f = ed.querySelector('input[name=title]'); if (f) f.focus(); }
+    } else if (kind === 'notice') {
+      await show('notices'); renderNotices({}); const f = document.querySelector('#notice-editor input[name=title]'); if (f) f.focus();
+    } else {
+      await show('cast');
+      const f = document.querySelector(kind === 'character' ? '#cast-characters input[name=name]' : '#cast-locations input[name=name]');
+      if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.focus(); }
+    }
+  }
+  function setQuick(open) {
+    $('#quick-menu').hidden = !open;
+    $('#quick-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { const first = $('#quick-menu button'); if (first) first.focus(); }
+  }
+  $('#quick-btn').addEventListener('click', () => setQuick($('#quick-menu').hidden));
+  $('#quick-menu').addEventListener('click', (e) => { const b = e.target.closest('[data-new]'); if (b) guard(() => openNew(b.dataset.new)); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#quick')) setQuick(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (!$('#quick-menu').hidden) { setQuick(false); $('#quick-btn').focus(); } return; }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable;
+    if (e.key === 'n' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#desk').hidden) { e.preventDefault(); setQuick(true); }
+  });
+  /* <Finish> QUICK ADD */
 
   /* ---------- issues & letters ---------- */
   async function loadIssues() {

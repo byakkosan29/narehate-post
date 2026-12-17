@@ -32,6 +32,18 @@
       <!-- <Start> STAFF ROOM BACK BUTTON (shown only when opened inside the lobby) -->
       <button type="button" id="to-lobby" class="ui-btn is-small" hidden>← Central Office</button>
       <!-- <Finish> STAFF ROOM BACK BUTTON -->
+      <!-- <Start> QUICK ADD -->
+      <div class="quick" id="quick" hidden>
+        <button type="button" id="quick-btn" class="ui-btn is-primary is-small" aria-haspopup="menu" aria-expanded="false" aria-controls="quick-menu">+ New</button>
+        <div id="quick-menu" class="quick-menu ui-glass on-dark" role="menu" hidden>
+          <button type="button" role="menuitem" data-new="issue">Issue</button>
+          <button type="button" role="menuitem" data-new="letter">Letter</button>
+          <button type="button" role="menuitem" data-new="notice">Notice</button>
+          <button type="button" role="menuitem" data-new="character">Character</button>
+          <button type="button" role="menuitem" data-new="place">Place</button>
+        </div>
+      </div>
+      <!-- <Finish> QUICK ADD -->
       <button type="button" id="lock" class="ui-btn is-small is-quiet" hidden>Lock desk</button>
     </div>
   </header>
@@ -81,8 +93,12 @@
 
       <!-- OVERVIEW -->
       <section data-panel="overview" aria-labelledby="h-overview">
-        <h2 id="h-overview" class="ui-title">Overview</h2>
-        <div id="attention" class="attention"></div>
+        <h2 id="h-overview" class="ui-title">What needs doing</h2>
+        <div id="todo" class="todo"></div>
+        <h3 class="ui-label">Start something new</h3>
+        <div id="quick-row" class="quick-row"></div>
+        <div id="attention" class="attention" hidden></div>
+        <h3 class="ui-label">The post office in numbers</h3>
         <dl id="counts" class="counts"></dl>
         <p id="email-state" class="ui-muted"></p>
       </section>

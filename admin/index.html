@@ -58,6 +58,8 @@
       <p class="side-group">Readers</p>
       <a href="#correspondents" data-tab="correspondents">Correspondents</a>
       <a href="#subscribers" data-tab="subscribers">Subscriptions <span id="nav-pending" class="nav-count" hidden></span></a>
+      <p class="side-group">Office</p>
+      <a href="#settings" data-tab="settings">Site settings</a>
       <p class="side-group">Delivery</p>
       <a href="#monthly" data-tab="monthly">Monthly run</a>
       <a href="#dispatch" data-tab="dispatch">Paper dispatch</a>
@@ -108,18 +110,30 @@
         <div id="notice-list"></div>
       </section>
 
+      <!-- SITE SETTINGS -->
+      <section data-panel="settings" aria-labelledby="h-settings" hidden>
+        <h2 id="h-settings" class="ui-title">Site settings</h2>
+        <p class="ui-muted">One place for prices, the issue day, bank details, the welcome letter and the words readers see. Changes show on the site straight away.</p>
+        <div id="settings-form"></div>
+      </section>
+
       <!-- CORRESPONDENTS -->
       <section data-panel="correspondents" aria-labelledby="h-corr" hidden>
         <h2 id="h-corr" class="ui-title">Correspondents</h2>
         <label class="ui-field search"><span class="ui-sr">Search correspondents</span>
           <input id="user-search" class="ui-input" type="search" placeholder="Search by name, username or email" autocomplete="off"></label>
+        <div id="user-detail"></div>
         <div id="user-list"></div>
       </section>
 
       <!-- SUBSCRIPTIONS -->
       <section data-panel="subscribers" aria-labelledby="h-subs" hidden>
         <h2 id="h-subs" class="ui-title">Subscriptions</h2>
-        <p class="ui-muted">New subscriptions start as PENDING. Only ACTIVE ones receive the monthly letter.</p>
+        <p class="ui-muted">New subscriptions start as PENDING (awaiting a bank transfer). Match the reference code from your bank statement, then mark it paid. Only ACTIVE ones receive the letter.</p>
+        <form id="markpaid-form" class="markpaid" novalidate>
+          <label class="ui-field"><span>Reference code from the transfer</span><input id="markpaid-ref" class="ui-input" placeholder="NRH-00012" autocomplete="off"></label>
+          <button type="submit" class="ui-btn is-primary">Mark paid</button>
+        </form>
         <div id="subscriber-list"></div>
       </section>
 

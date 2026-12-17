@@ -708,3 +708,17 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .archive-letter.is-unread::before { content: ''; position: absolute; left: 11px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--ui-wax); }
 @media (max-width: 700px) { .archive-sheet { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); max-height: 70vh; } @keyframes note-in { from { opacity: 0; transform: translateX(-50%) translateY(40px); } } }
 /* <Finish> ARCHIVES SHELF */
+
+
+/* <Start> NOTICE BOARD HEADER + SIGN-IN HINT */
+.notice-next { position: absolute; z-index: 4; left: 50%; top: calc(var(--lobby-top, 88px) + 8px); transform: translateX(-50%); width: min(560px, calc(100% - 32px)); padding: 12px 18px; display: grid; gap: 4px; text-align: center; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); }
+.notice-next p { margin: 0; }
+.notice-next-date { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; align-items: baseline; }
+.notice-next-date span { font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ui-ink-2, #5b4a36); }
+.notice-next-date strong { font-family: var(--ui-display); font-weight: 600; letter-spacing: 0.04em; }
+.notice-next-text { font-size: 0.95rem; color: var(--ui-ink-2, #5b4a36); }
+.card-hint { margin: 0 0 10px; text-align: center; font-size: 0.95rem; color: #5b4a36; }
+/* <Finish> NOTICE BOARD HEADER + SIGN-IN HINT */
+
+.notice-board.has-next { top: 61%; max-height: 64vh; }
+@media (max-width: 760px) { .notice-board.has-next { top: 63%; max-height: 66vh; } }

@@ -134,7 +134,7 @@
   /* ---------- navigation ---------- */
   const loaders = {
     overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices,
-    correspondents: () => loadUsers(), subscribers: loadSubscribers, monthly: loadMonthly, dispatch: loadDispatches
+    settings: loadSettings, correspondents: () => loadUsers(), subscribers: loadSubscribers, monthly: loadMonthly, dispatch: loadDispatches
   };
   function show(tab) {
     if (!loaders[tab]) tab = 'overview';
@@ -426,7 +426,7 @@
   async function loadUsers() {
     const { users } = await api('adminusers', { search: $('#user-search').value });
     $('#user-list').replaceChildren(table(['Name', 'Username', 'Email', 'Subscription', 'Joined', 'Last seen'], users.map((u) => [
-      el('strong', { text: u.name }), '@' + u.username, u.email || '—',
+      el('button', { type: 'button', class: 'link-btn', text: u.name, onclick: () => guard(() => openUser(u.correspondent_id)) }), '@' + u.username, u.email || '—',
       u.subscription_status ? el('span', {}, [seal(u.subscription_status), ' ' + (u.subscription_delivery || '').toLowerCase()]) : 'None', short(u.joined_at), short(u.last_login)
     ]), 'No correspondent matches.'));
   }
@@ -438,11 +438,90 @@
     const { subscriptions } = await api('adminsubscriptions');
     const pending = subscriptions.filter((s) => s.status === 'PENDING').length;
     const badge = $('#nav-pending'); badge.textContent = pending; badge.hidden = !pending;
-    $('#subscriber-list').replaceChildren(table(['Correspondent', 'Email', 'Delivery', 'City', 'Status', 'Since'], subscriptions.map((s) => {
+    $('#subscriber-list').replaceChildren(table(['Correspondent', 'Reference', 'Plan', 'Delivery', 'Payment', 'Status'], subscriptions.map((s) => {
       const sel = el('select', { class: 'ui-select', 'aria-label': 'Status of ' + s.name }, options(['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].map((v) => [v, v.charAt(0) + v.slice(1).toLowerCase()]), s.status));
       sel.addEventListener('change', () => guard(async () => { await api('adminsubscriptionstatus', { subscriptionId: s.subscription_id, status: sel.value }); flash(s.name + ' is now ' + sel.value.toLowerCase() + '.'); await loadSubscribers(); }));
-      return [el('span', {}, [el('strong', { text: s.name }), ' ', el('span', { class: 'ui-muted', text: s.correspondent_id })]), s.email || '—', s.delivery.toLowerCase(), s.city || '—', sel, short(s.started_at || s.created_at)];
+      const pay = s.status === 'PENDING'
+        ? el('span', {}, [s.paid_claimed_at ? el('span', { class: 'ui-seal is-pending', text: 'Says paid' }) : el('span', { class: 'ui-muted', text: 'Waiting' }), ' ',
+            el('button', { type: 'button', class: 'ui-btn is-small', text: 'Mark paid', onclick: (e) => guard(async () => { await api('adminmarkpaid', { subscriptionId: s.subscription_id }); flash(s.name + ' is active.'); await loadSubscribers(); }, e.currentTarget) })])
+        : (s.status === 'ACTIVE' ? 'Paid' : '—');
+      return [el('span', {}, [el('strong', { text: s.name }), ' ', el('span', { class: 'ui-muted', text: s.email || '' })]), el('code', { text: s.reference }),
+        s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.delivery.toLowerCase(), pay, sel];
     }), 'No one has subscribed yet.'));
+  }
+  $('#markpaid-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const ref = $('#markpaid-ref').value.trim();
+    if (!ref) { flash('Type the reference code first.', true); return; }
+    guard(async () => { const r = await api('adminmarkpaid', { reference: ref }); $('#markpaid-ref').value = ''; flash(r.name + ' (' + r.reference + ') is now active.'); await loadSubscribers(); }, event.submitter);
+  });
+
+  /* ---------- correspondent detail ---------- */
+  async function openUser(id) {
+    const r = await api('adminuserget', { correspondentId: id });
+    const u = r.user, a = r.address || {};
+    const form = el('form', { class: 'ui-sheet paper', novalidate: true }, [
+      el('p', { class: 'editor-title', text: u.name + ' · ' + r.reference }),
+      el('p', { class: 'ui-muted', text: u.correspondent_id + ' · joined ' + short(u.joined_at) + ' · ' + r.mailCount + (r.mailCount === 1 ? ' letter' : ' letters') + ' in My Mail' }),
+      el('div', { class: 'grid2' }, [
+        field('Name', input('name', u.name)), field('Email', input('email', u.email, { type: 'email' })),
+        field('Phone', input('phone', u.phone)), field('Account', select('status', [['ACTIVE', 'Active'], ['DISABLED', 'Disabled']], u.status)),
+        field('Name on the envelope', input('postal_name', a.postal_name)), field('Street address', input('address', a.address)),
+        field('City', input('city', a.city)), field('Province', input('province', a.province)),
+        field('Postal code', input('postal_code', a.postal_code)), field('Country', input('country', a.country || 'Indonesia')),
+        field('Notes from the reader', el('textarea', { class: 'ui-textarea', name: 'notes', rows: 3 }), true)
+      ]),
+      el('div', { class: 'row' }, [
+        el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save correspondent' }),
+        el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Close', onclick: () => $('#user-detail').replaceChildren() })
+      ]),
+      el('h3', { text: 'Subscriptions' }),
+      table(['Plan', 'Delivery', 'Status', 'Since'], r.subscriptions.map((s) => [s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.delivery.toLowerCase(), seal(s.status), short(s.started_at || s.created_at)]), 'No subscription yet.')
+    ]);
+    form.querySelector('textarea').value = u.notes || '';
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const d = formData(form);
+      guard(async () => {
+        await api('adminusersave', { user: { correspondent_id: u.correspondent_id, name: d.name, email: d.email, phone: d.phone, notes: d.notes, status: d.status,
+          address: { postal_name: d.postal_name, address: d.address, city: d.city, province: d.province, postal_code: d.postal_code, country: d.country } } });
+        flash('Correspondent saved.'); await loadUsers();
+      }, event.submitter);
+    });
+    $('#user-detail').replaceChildren(form);
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- site settings ---------- */
+  async function loadSettings() {
+    const [{ fields, nextIssueDate }, issues] = await Promise.all([api('adminsettings'), api('adminissues')]);
+    const by = Object.fromEntries(fields.map((f) => [f.key, f]));
+    const letterList = issues.letters.map((l) => {
+      const issue = issues.issues.find((i) => i.issue_id === l.issue_id);
+      return [l.letter_id, (issue ? issue.issue_number + ' · ' : '') + l.title + (l.status === 'PUBLISHED' ? '' : ' (draft)')];
+    });
+    const group = (title, keys, hint) => el('section', { class: 'ui-sheet paper settings-group' }, [
+      el('h3', { class: 'editor-title', text: title }), hint ? el('p', { class: 'ui-muted', text: hint }) : null,
+      el('div', { class: 'grid2' }, keys.map((k) => {
+        const f = by[k];
+        if (k === 'welcome_letter_id') return field(f.label, select(k, letterList, f.value, 'No welcome letter'), true);
+        if (k === 'signups_open') return field(f.label, select(k, [['1', 'Open'], ['0', 'Closed']], f.value));
+        if (k === 'payment_note' || k.startsWith('text_')) { const t = el('textarea', { class: 'ui-textarea', name: k, rows: 2 }); t.value = f.value; return field(f.label, t, true); }
+        return field(f.label, input(k, f.value));
+      }))
+    ]);
+    const form = el('form', { novalidate: true, class: 'settings-form' }, [
+      group('The issue', ['issue_day', 'price_monthly', 'price_single', 'signups_open'], 'Next issue day: ' + nextIssueDate + '. Readers see this on the Notice Board and at the Teller.'),
+      group('Bank transfer', ['bank_name', 'bank_account', 'bank_holder', 'payment_note'], 'Shown to a reader once they subscribe, with their own reference code.'),
+      group('Welcome', ['welcome_letter_id'], 'Every reader receives this letter once in My Mail. Write it in Issues & letters (for example an issue 000 with Laika Amberwood as the writer), publish it, then choose it here.'),
+      group('Words on the site', ['text_lobby_intro', 'text_notice_intro', 'text_teller_intro', 'text_signin_hint'], 'Leave a line empty to keep the default wording.'),
+      el('div', { class: 'row' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save settings' })])
+    ]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      guard(async () => { await api('adminsettingssave', { values: formData(form) }); flash('Settings saved.'); await loadSettings(); }, event.submitter);
+    });
+    $('#settings-form').replaceChildren(form);
   }
 
   /* ---------- monthly run ---------- */

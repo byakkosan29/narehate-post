@@ -1015,6 +1015,16 @@
 
     if (key === 'notices') {
       const board = el('div', { class: 'notice-board', role: 'list' }, [el('p', { class: 'room-note-loading', text: '' })]);
+      // <Start> NOTICE BOARD HEADER: next issue date and the Staff Room's intro line
+      const nextLine = nextIssueLine();
+      if (nextLine || siteText('text_notice_intro')) {
+        holder.appendChild(el('div', { class: 'notice-next ui ui-sheet' }, [
+          nextLine ? el('p', { class: 'notice-next-date' }, [el('span', { text: 'Next issue' }), el('strong', { text: nextLine })]) : null,
+          siteText('text_notice_intro') ? el('p', { class: 'notice-next-text', text: siteText('text_notice_intro') }) : null
+        ].filter(Boolean)));
+      }
+      // <Finish> NOTICE BOARD HEADER
+      if (nextLine || siteText('text_notice_intro')) board.classList.add('has-next');
       holder.appendChild(board);
       api('notices', null, 'GET').then((result) => {
         const notices = (result && result.notices) || [];
@@ -1187,6 +1197,25 @@
     });
   }
 
+  // <Start> SITE SETTINGS helpers
+  function siteText(key) { return ((state.site && state.site.settings) || {})[key] || ''; }
+  function applySiteText() {
+    const motto = document.querySelector('.lobby-motto');
+    if (motto && siteText('text_lobby_intro')) motto.textContent = siteText('text_lobby_intro');
+    const hint = document.getElementById('login-hint');
+    if (hint && siteText('text_signin_hint')) { hint.textContent = siteText('text_signin_hint'); hint.hidden = false; }
+  }
+  function nextIssueLine() {
+    const iso = state.site && state.site.nextIssueDate;
+    if (!iso) return null;
+    const d = new Date(iso + 'T00:00:00');
+    if (isNaN(d)) return null;
+    const days = Math.round((d - new Date(new Date().toDateString())) / 86400000);
+    const when = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) + ' (' + when + ')';
+  }
+  // <Finish> SITE SETTINGS helpers
+
   async function boot() {
     applyTimeOfDay();
     setInterval(applyTimeOfDay, 10 * 60 * 1000);
@@ -1197,6 +1226,8 @@
     const ticker = setInterval(() => { line = (line + 1) % lines.length; status.textContent = lines[line]; }, 1100);
 
     const configP = api('config', null, 'GET').then((c) => { state.config = c || {}; }).catch(() => {});
+    // <Start> SITE SETTINGS: prices, issue day and wording set in the Staff Room
+    const siteP = api('sitesettings', null, 'GET').then((r) => { state.site = r || {}; }).catch(() => {});
     const saved = readSession();
     const sessionP = saved
       ? api('sessionvalidate', { sessionToken: saved.sessionToken }).then((r) => { state.user = r.user; }).catch((err) => {
@@ -1207,9 +1238,12 @@
       preload('/assets/environments/door.webp'),
       sessionP,
       configP,
+      siteP,
       new Promise((r) => setTimeout(r, calm() ? 0 : 900))
     ]);
     clearInterval(ticker);
+    applySiteText();
+    // <Finish> SITE SETTINGS
 
     setDoorHint();
     setupGoogle();

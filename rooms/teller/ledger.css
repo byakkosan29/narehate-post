@@ -219,3 +219,18 @@ body .room-number { font-family: var(--ui-display); color: rgba(246, 236, 216, 0
 body .teller-footer-copy { font-family: var(--ui-text); font-size: 13px; letter-spacing: 0.1em; color: rgba(240, 228, 202, 0.78); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 body .back-button { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #f0e4ca; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
 /* <Finish> ROOM HEADER */
+
+
+/* <Start> PAYMENTS + DETAILS */
+.pay-card { border-color: var(--ui-brass, #8a6a2a); }
+.pay-ref { display: grid; gap: 6px; }
+.pay-code { justify-self: start; min-height: 44px; padding: 8px 16px; border: 1px dashed var(--ui-rule-strong); border-radius: 6px; background: rgba(255, 251, 240, 0.7); font-family: var(--ui-display); font-size: 1.35rem; letter-spacing: 0.14em; color: var(--ui-ink); cursor: pointer; transition: background 160ms ease-out, transform 120ms ease-out; }
+.pay-code:hover { background: rgba(255, 251, 240, 1); }
+.pay-code:active { transform: scale(0.98); }
+.pay-code:focus-visible { outline: 2px solid var(--ui-focus, #8e2a22); outline-offset: 2px; }
+.details { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.details-secure { display: grid; gap: 24px; }
+.details .plan-address { grid-template-columns: 1fr 1fr; }
+.ui-input.is-static { display: flex; align-items: center; min-height: 44px; opacity: 0.85; user-select: all; }
+@media (max-width: 760px) { .details { grid-template-columns: 1fr; gap: 20px; } .details .plan-address { grid-template-columns: 1fr; } }
+/* <Finish> PAYMENTS + DETAILS */

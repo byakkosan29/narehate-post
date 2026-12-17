@@ -106,3 +106,11 @@ Don't commit `.dev.vars` (it is in `.gitignore`).
 ## Content backend (Staff Room)
 
 Everything is checked on the server against `ADMIN_TOKEN`. The extra actions live in `functions/_lib/cms.js`: list/save/delete for characters and places, list/delete for notices, delete for letters and issues, and a read-only list of correspondents. A letter or issue that has already reached a reader's My Mail (or a paper dispatch) cannot be deleted; set it to Draft or Archived instead. Characters and places that letters use can be set to Inactive instead of deleted.
+
+## Reader journey and central control (redesign branch)
+
+- **Reader:** register, receive the welcome letter (Laika Amberwood) in My Mail, then subscribe at the Teller (every month, or one issue; Email, Post or Both). Payment is a bank transfer with a personal reference code (`NRH-` plus the correspondent number). The Teller's **Details** tab lets readers edit their name, handle, phone, address and notes, and change email and password (both ask for the current password).
+- **Staff Room, Site settings:** price, issue day (default the 15th), sign-ups open/closed, bank details, welcome letter and a few lines of site wording. Stored in the existing `config` table, so no new table.
+- **Staff Room, Subscriptions:** type a reference code from your bank statement and press Mark paid (or use the button in the row). The reader's "I have paid" note shows as "Says paid".
+- **Staff Room, Correspondents:** click a name to edit details, address, notes and disable an account.
+- New columns (`users.notes`, `subscriptions.paid_claimed_at`, `subscriptions.paid_until`) are added automatically on first run; `migrations/0002_*.sql` documents them.

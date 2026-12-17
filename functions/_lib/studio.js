@@ -19,7 +19,7 @@ export const SETTINGS = {
   price_monthly:   { label: 'Monthly subscription price', def: '', pub: true },
   price_single:    { label: 'Single issue price', def: '', pub: true },
   issue_day:       { label: 'Issue day of the month (1-28)', def: '15', pub: true },
-  signups_open:    { label: 'Sign-ups open (1 = yes, 0 = no)', def: '1', pub: true },
+  signups_open:    { label: 'New sign-ups', def: '1', pub: true },
   welcome_letter_id: { label: 'Welcome letter (letter id)', def: '', pub: false },
   bank_name:       { label: 'Bank or e-wallet name', def: '', pub: false, member: true },
   bank_account:    { label: 'Account number', def: '', pub: false, member: true },

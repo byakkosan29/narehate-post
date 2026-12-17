@@ -166,3 +166,21 @@ td.actions { white-space: nowrap; text-align: right; }
 .two > *, .split > *, .issue-detail > *, .desk > * { min-width: 0; }
 .panel, .step, .parcel { min-width: 0; }
 /* <Finish> NARROW FIX */
+
+/* <Start> SETTINGS + PAYMENTS + CORRESPONDENT DETAIL */
+.markpaid { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0 20px; }
+.markpaid .ui-field { flex: 1 1 240px; max-width: 360px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.link-btn:hover { color: var(--ui-wax, #8e2a22); }
+.link-btn:focus-visible { outline: 2px solid var(--ui-focus, #8e2a22); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.grid2 .wide { grid-column: 1 / -1; }
+.settings-form { display: grid; gap: 20px; max-width: 880px; }
+.settings-group { border: 0; margin: 0; min-width: 0; }
+.settings-group legend { padding: 0; }
+#user-detail:not(:empty) { margin-bottom: 24px; }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+/* <Finish> SETTINGS + PAYMENTS + CORRESPONDENT DETAIL */
+
+.settings-group .editor-title { margin: 0 0 6px; }
+.settings-group .ui-textarea, #user-detail .ui-textarea { min-height: 0; font-size: 1.05rem; line-height: 1.5; resize: vertical; }

@@ -184,3 +184,17 @@ td.actions { white-space: nowrap; text-align: right; }
 
 .settings-group .editor-title { margin: 0 0 6px; }
 .settings-group .ui-textarea, #user-detail .ui-textarea { min-height: 0; font-size: 1.05rem; line-height: 1.5; resize: vertical; }
+
+
+/* <Start> GLASS — Staff Room cards share the in-scene surface */
+.panel, .step, .parcel, .attn, .counts, .table-wrap, .empty, dialog#confirm {
+  border-color: rgba(226, 196, 140, 0.38);
+  background: linear-gradient(180deg, rgba(34, 26, 19, 0.52), rgba(20, 15, 11, 0.64));
+  box-shadow: 0 1px 0 rgba(255, 244, 220, 0.08) inset, 0 14px 34px -16px rgba(0, 0, 0, 0.7);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.attn.is-clear, .empty { background: rgba(255, 244, 220, 0.03); }
+.panel, .step, .parcel { position: relative; }
+.panel::before, .step::before, .parcel::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(226, 196, 140, 0.14); border-radius: 6px; pointer-events: none; }
+.panel > *, .step > *, .parcel > * { position: relative; }
+/* <Finish> GLASS */

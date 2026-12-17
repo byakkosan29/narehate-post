@@ -8,7 +8,7 @@
    ========================================================= */
 
 import { ApiError, getDb, nowIso, str, newId, randomHex } from './util.js';
-import { hashPassword, verifyPassword, USERNAME_RULE, USERNAME_MESSAGE } from './auth.js';
+import { hashPassword, verifyPassword, USERNAME_RULE, USERNAME_MESSAGE, ageCheck } from './auth.js';
 
 /* ---------------------------------------------------------
    SETTINGS
@@ -21,16 +21,25 @@ export const SETTINGS = {
   issue_day:       { label: 'Issue day of the month (1-28)', def: '15', pub: true },
   signups_open:    { label: 'New sign-ups', def: '1', pub: true },
   welcome_letter_id: { label: 'Welcome letter (letter id)', def: '', pub: false },
-  bank_name:       { label: 'Bank or e-wallet name', def: '', pub: false, member: true },
-  bank_account:    { label: 'Account number', def: '', pub: false, member: true },
-  bank_holder:     { label: 'Account holder', def: '', pub: false, member: true },
-  payment_note:    { label: 'Payment instructions (shown to readers)', def: 'Transfer the amount and write your reference code in the note.', pub: false, member: true },
+  // <Start> SHOPEE: where readers buy; the site keeps no bank details or postal addresses
+  price_bundle3:   { label: '3-month bundle price', def: '', pub: true },
+  price_bundle6:   { label: '6-month bundle price', def: '', pub: true },
+  price_bundle12:  { label: '12-month bundle price', def: '', pub: true },
+  shopee_single:   { label: 'Shopee link: one issue', def: '', pub: true },
+  shopee_monthly:  { label: 'Shopee link: monthly', def: '', pub: true },
+  shopee_bundle3:  { label: 'Shopee link: 3 months', def: '', pub: true },
+  shopee_bundle6:  { label: 'Shopee link: 6 months', def: '', pub: true },
+  shopee_bundle12: { label: 'Shopee link: 12 months', def: '', pub: true },
+  unlock_days:     { label: 'Open the digital copy this many days after shipping', def: '14', pub: false },
+  clerk_name:      { label: 'Name of the clerk who greets new readers', def: 'The clerk', pub: true },
+  // <Finish> SHOPEE
   text_lobby_intro:  { label: 'Lobby greeting line', def: '', pub: true },
   text_notice_intro: { label: 'Notice Board introduction', def: '', pub: true },
   text_teller_intro: { label: 'Teller introduction', def: '', pub: true },
   text_signin_hint:  { label: 'Sign-in wording', def: '', pub: true }
 };
 
+export async function readSettingsPublicSafe(env) { return readSettings(env); }
 async function readSettings(env) {
   const db = await getDb(env);
   const { results } = await db.prepare('SELECT key, value FROM config').all();
@@ -99,8 +108,8 @@ export async function grantWelcomeLetter(env, correspondentId) {
   const letter = await db.prepare("SELECT * FROM letters WHERE letter_id = ?1 AND status = 'PUBLISHED'").bind(id).first();
   if (!letter) return;
   await db.prepare(
-    `INSERT OR IGNORE INTO archives (archive_id, correspondent_id, issue_id, letter_id, type, title, date, created_at)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
+    `INSERT OR IGNORE INTO archives (archive_id, correspondent_id, issue_id, letter_id, type, title, date, created_at, unlocked_at)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)`
   ).bind(newId('ARC'), correspondentId, letter.issue_id, letter.letter_id, letter.type, letter.title,
     nowIso().slice(0, 10), nowIso()).run();
 }
@@ -115,13 +124,7 @@ export function paymentReference(correspondentId) {
 
 export async function paymentInfo(env, user, subscription) {
   const s = await readSettings(env);
-  const single = subscription && subscription.plan === 'SINGLE_ISSUE';
-  return {
-    reference: paymentReference(user.CORRESPONDENT_ID),
-    amount: single ? s.price_single : s.price_monthly,
-    bank_name: s.bank_name, bank_account: s.bank_account, bank_holder: s.bank_holder,
-    note: s.payment_note, issue_day: s.issue_day, nextIssueDate: nextIssueDate(s.issue_day)
-  };
+  return { reference: paymentReference(user.CORRESPONDENT_ID), issue_day: s.issue_day, nextIssueDate: nextIssueDate(s.issue_day) };
 }
 
 export async function claimPayment(env, user) {
@@ -155,11 +158,12 @@ export async function adminMarkPaid(env, input = {}) {
 /* ---------------------------------------------------------
    READER SELF-SERVICE
    --------------------------------------------------------- */
+// <Start> MY DETAILS: everything optional except name and username; birthday can be added later (13+)
+const GENDER_VALUES = ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'];
 export async function getMyProfile(env, user) {
   const db = await getDb(env);
-  const row = await db.prepare('SELECT name, username, email, phone, notes FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();
-  const address = await db.prepare('SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(user.CORRESPONDENT_ID).first();
-  return { success: true, profile: row, address: address || null, reference: paymentReference(user.CORRESPONDENT_ID) };
+  const row = await db.prepare('SELECT name, username, email, phone, notes, birth_date, gender, hobbies, occupation, shopee_username FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();
+  return { success: true, profile: row };
 }
 
 export async function saveMyProfile(env, user, input = {}) {
@@ -168,16 +172,26 @@ export async function saveMyProfile(env, user, input = {}) {
   const username = str(input.username, 50).toLowerCase();
   const phone = str(input.phone, 40);
   const notes = str(input.notes, 500);
+  const gender = str(input.gender, 30).toUpperCase();
+  const hobbies = str(input.hobbies, 300);
+  const occupation = str(input.occupation, 150);
+  const shopee = str(input.shopee_username, 60);
+  const dob = str(input.birth_date, 20);
   if (!name) throw new ApiError('Name is required.');
   if (!USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
   if (phone && !/^[0-9+()\-\s.]{6,40}$/.test(phone)) throw new ApiError('Phone number is not valid.');
+  if (gender && !GENDER_VALUES.includes(gender)) throw new ApiError('Gender value is not valid.');
   const taken = await db.prepare('SELECT correspondent_id FROM users WHERE username = ?1 COLLATE NOCASE AND correspondent_id != ?2')
     .bind(username, user.CORRESPONDENT_ID).first();
   if (taken) throw new ApiError('That username is already taken.');
-  await db.prepare('UPDATE users SET name=?1, username=?2, phone=?3, notes=?4 WHERE correspondent_id=?5')
-    .bind(name, username, phone || null, notes || null, user.CORRESPONDENT_ID).run();
+  const current = await db.prepare('SELECT birth_date FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first() || {};
+  let birth = current.birth_date || null, age = null;
+  if (dob && dob !== current.birth_date) { age = ageCheck(dob); birth = dob; }
+  await db.prepare('UPDATE users SET name=?1, username=?2, phone=?3, notes=?4, gender=?5, hobbies=?6, occupation=?7, shopee_username=?8, birth_date=?9, age=COALESCE(?10, age) WHERE correspondent_id=?11')
+    .bind(name, username, phone || null, notes || null, gender || null, hobbies || null, occupation || null, shopee || null, birth, age, user.CORRESPONDENT_ID).run();
   return getMyProfile(env, user);
 }
+// <Finish> MY DETAILS
 
 async function requireCurrentPassword(db, user, password) {
   const row = await db.prepare('SELECT password_hash, password_salt FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();

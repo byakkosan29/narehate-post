@@ -212,8 +212,12 @@ export async function registerWithGoogle(env, idToken, data = {}) {
   const existing = await findUser(db, 'google_sub', google.sub);
   if (existing) return { success: true, alreadyRegistered: true, user: sanitizeUser(existing) };
 
-  const username = str(data.username, 24).toLowerCase();
-  if (!USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
+  let username = str(data.username, 24).toLowerCase();
+  if (username && !USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
+  if (username && await findUser(db, 'username', username)) throw new ApiError('That username is already taken.');
+  const dob = str(data.dob, 20);
+  const age = ageCheck(dob);
+  if (!username) username = await freeUsername(db, google.email || 'reader');
   const name = str(data.name || google.name, 100);
   if (!name) throw new ApiError('Name is required.');
   const gender = str(data.gender).toUpperCase();
@@ -224,7 +228,7 @@ export async function registerWithGoogle(env, idToken, data = {}) {
     username,
     email: google.email,
     phone: str(data.phone, 30),
-    age: data.age ? Number(data.age) || null : null,
+    age, birth_date: dob,
     gender: GENDERS.includes(gender) ? gender : null,
     hobbies: str(data.hobbies, 300),
     occupation: str(data.occupation, 150),
@@ -236,10 +240,37 @@ export async function registerWithGoogle(env, idToken, data = {}) {
 /* ---------------------------------------------------------
    USERNAME / EMAIL + PASSWORD
    --------------------------------------------------------- */
+// <Start> SIMPLE DOOR: name, email, password and birthday (13+). Everything else is optional.
+export const MIN_AGE = 13;
+export function ageCheck(dob) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob || '');
+  if (!match) throw new ApiError('Please give your date of birth.');
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const birth = new Date(Date.UTC(year, month - 1, day));
+  if (birth.getUTCFullYear() !== year || birth.getUTCMonth() !== month - 1 || birth.getUTCDate() !== day) throw new ApiError('Date of birth is not valid.');
+  const today = new Date();
+  if (birth > today) throw new ApiError('Date of birth cannot be in the future.');
+  let age = today.getUTCFullYear() - year;
+  if (today.getUTCMonth() < month - 1 || (today.getUTCMonth() === month - 1 && today.getUTCDate() < day)) age -= 1;
+  if (age > 120) throw new ApiError('Date of birth is not valid.');
+  if (age < MIN_AGE) throw new ApiError('The Central Office can only register correspondents aged ' + MIN_AGE + ' or older. We hope to see you when you are.', 403);
+  return age;
+}
+// A free username made from the email (alice@… → alice, alice2, …)
+async function freeUsername(db, email) {
+  let base = String(email.split('@')[0] || 'reader').toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 18);
+  if (base.length < 3) base = (base + 'reader').slice(0, 8);
+  for (let i = 0; i < 50; i++) {
+    const candidate = i ? base + (i + 1) : base;
+    if (!(await findUser(db, 'username', candidate))) return candidate;
+  }
+  return base + randomHex(3);
+}
+
 export async function registerWithPassword(env, data = {}) {
   const db = await getDb(env);
   const name = str(data.name, 200);
-  const username = str(data.username, 50).toLowerCase();
+  let username = str(data.username, 50).toLowerCase();
   const email = str(data.email, 200).toLowerCase();
   const password = String(data.password || '');
   const dob = str(data.dob, 20);
@@ -248,12 +279,9 @@ export async function registerWithPassword(env, data = {}) {
   const occupation = str(data.occupation, 200);
 
   if (!name) throw new ApiError('Name is required.');
-  if (!username) throw new ApiError('Username is required.');
   if (!email) throw new ApiError('Email is required.');
   if (!password) throw new ApiError('Password is required.');
-  if (!dob) throw new ApiError('Date of birth is required.');
-  if (!gender) throw new ApiError('Please choose a gender option.');
-  if (!USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
+  if (username && !USERNAME_RULE.test(username)) throw new ApiError(USERNAME_MESSAGE);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('Email format is not valid.');
   if (password.length < 8) throw new ApiError('Password must be at least 8 characters.');
   if (password.length > 200) throw new ApiError('Password is too long.');
@@ -261,33 +289,23 @@ export async function registerWithPassword(env, data = {}) {
   if (email.length > 150) throw new ApiError('Email is too long.');
   if (hobbies.length > 300) throw new ApiError('Hobbies text is too long.');
   if (occupation.length > 150) throw new ApiError('Occupation text is too long.');
-  if (!GENDERS.includes(gender)) throw new ApiError('Gender value is not valid.');
+  if (gender && !GENDERS.includes(gender)) throw new ApiError('Gender value is not valid.');
+  const age = ageCheck(dob);
 
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob);
-  if (!match) throw new ApiError('Date of birth format is not valid.');
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const birth = new Date(Date.UTC(year, month - 1, day));
-  if (birth.getUTCFullYear() !== year || birth.getUTCMonth() !== month - 1 || birth.getUTCDate() !== day) {
-    throw new ApiError('Date of birth is not valid.');
-  }
-  const today = new Date();
-  if (birth > today) throw new ApiError('Date of birth cannot be in the future.');
-  let age = today.getUTCFullYear() - year;
-  if (today.getUTCMonth() < month - 1 || (today.getUTCMonth() === month - 1 && today.getUTCDate() < day)) age -= 1;
-  if (age < 0 || age > 120) throw new ApiError('Date of birth is not valid.');
-
-  if (await findUser(db, 'username', username)) throw new ApiError('That username is already taken.');
   if (await findUser(db, 'email', email)) throw new ApiError('That email is already registered.');
+  if (username && await findUser(db, 'username', username)) throw new ApiError('That username is already taken.');
+  if (!username) username = await freeUsername(db, email);
 
   const salt = randomHex(16);
   const record = await insertUser(db, {
-    name, username, email, age, birth_date: dob, gender, hobbies, occupation,
+    name, username, email, age, birth_date: dob, gender: gender || null, hobbies, occupation,
     password_hash: await hashPassword(password, salt),
     password_salt: salt,
     joined_at: nowIso()
   });
   return { success: true, registered: true, authenticated: true, user: sanitizeUser(record) };
 }
+// <Finish> SIMPLE DOOR
 
 export async function loginWithPassword(env, identifier, password) {
   const db = await getDb(env);

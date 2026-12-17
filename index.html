@@ -111,7 +111,7 @@
           <label class="sheet-field" style="--x:23%;--y:54.45%;--i:0"><span>Name</span>
             <input id="reg-name" name="name" type="text" autocomplete="name" maxlength="100" required></label>
           <label class="sheet-field" style="--x:23%;--y:63.15%;--i:1"><span>Username</span>
-            <input id="reg-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="lowercase, 3–24" required></label>
+            <input id="reg-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="optional, we can choose one"></label>
           <label class="sheet-field" id="reg-password-field" style="--x:23%;--y:71.65%;--i:2"><span>Password</span>
             <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="8 characters or more" required></label>
           <label class="sheet-field" id="reg-email-field" style="--x:23%;--y:80.15%;--i:3"><span>Email</span>
@@ -119,17 +119,17 @@
           <label class="sheet-field" style="--x:57.05%;--y:54.45%;--i:4"><span>Date of birth</span>
             <input id="reg-dob" name="dob" type="date" autocomplete="bday" required></label>
           <label class="sheet-field" style="--x:57.05%;--y:63.15%;--i:5"><span>Gender</span>
-            <select id="reg-gender" name="gender" required>
-              <option value="" disabled selected>Choose…</option>
+            <select id="reg-gender" name="gender">
+              <option value="" selected>Optional</option>
               <option value="MALE">Male</option>
               <option value="FEMALE">Female</option>
               <option value="OTHER">Other</option>
               <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
             </select></label>
           <label class="sheet-field" style="--x:57.05%;--y:71.65%;--i:6"><span>Hobbies</span>
-            <input id="reg-hobbies" name="hobbies" type="text" maxlength="300"></label>
+            <input id="reg-hobbies" name="hobbies" type="text" maxlength="300" placeholder="optional"></label>
           <label class="sheet-field" style="--x:57.05%;--y:80.15%;--i:7"><span>Occupation</span>
-            <input id="reg-occupation" name="occupation" type="text" maxlength="150"></label>
+            <input id="reg-occupation" name="occupation" type="text" maxlength="150" placeholder="optional"></label>
 
           <button type="submit" id="reg-submit" class="sheet-accept"><span>Accept →</span></button>
           <p id="reg-status" class="sheet-status" aria-live="polite"></p>

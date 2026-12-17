@@ -17,6 +17,7 @@ import { getDb } from '../_lib/util.js';
 import * as post from '../_lib/correspondence.js';
 import * as cms from '../_lib/cms.js';
 import * as studio from '../_lib/studio.js';
+import * as orders from '../_lib/orders.js';
 
 /* ---------------------------------------------------------
    PUBLIC ACTIONS (no sign-in)
@@ -85,7 +86,14 @@ const MEMBER = {
   emailchange: (env, user, p) => studio.changeMyEmail(env, user, p),
   paymentclaim: (env, user) => studio.claimPayment(env, user),
   staffstatus: (env, user) => studio.staffStatus(env, user),
-  staffclaim: (env, user) => studio.staffClaim(env, user)
+  staffclaim: (env, user) => studio.staffClaim(env, user),
+  // <Start> SHOPEE ORDERS + SEALED LETTERS
+  myletters: (env, user) => orders.getMyLetters(env, user),
+  ordersubmit: (env, user, p) => orders.submitOrder(env, user, p),
+  letterarrived: (env, user, p) => orders.letterArrived(env, user, p.issueId),
+  mynudges: (env, user) => orders.getMyNudges(env, user),
+  nudgehide: (env, user, p) => orders.hideNudge(env, user, p.key)
+  // <Finish> SHOPEE ORDERS + SEALED LETTERS
   // <Finish> READER DETAILS + PAYMENTS
 };
 
@@ -123,7 +131,9 @@ const ADMIN = {
   adminmarkpaid: (env, p) => studio.adminMarkPaid(env, p),
   adminuserget: (env, p) => studio.adminGetUser(env, p.correspondentId),
   adminusersave: (env, p) => studio.adminSaveUser(env, p.user || {}),
-  adminimageupload: (env, p) => studio.adminImageUpload(env, p)
+  adminimageupload: (env, p) => studio.adminImageUpload(env, p),
+  adminorders: (env) => orders.adminListOrders(env),
+  adminorderdecide: (env, p) => orders.adminDecideOrder(env, p)
   // <Finish> CENTRAL CONTROL
   // <Finish> CONTENT BACKEND
 };

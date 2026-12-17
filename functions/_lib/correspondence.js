@@ -10,6 +10,7 @@
 import { ApiError, getDb, newId, nowIso, str } from './util.js';
 import { renderIssueEmail, sendEmail, emailReady } from './mail.js';
 import { paymentInfo, grantWelcomeLetter, paymentReference } from './studio.js';
+import { autoUnlock } from './orders.js';
 
 const DELIVERY = ['EMAIL', 'POST', 'BOTH'];
 
@@ -109,9 +110,11 @@ export async function cancelMySubscription(env, user) {
 export async function getMyMail(env, user) {
   const db = await getDb(env);
   await grantWelcomeLetter(env, user.CORRESPONDENT_ID); // <Start>/<Finish> WELCOME LETTER
+  await autoUnlock(env, user.CORRESPONDENT_ID); // <Start>/<Finish> SEALED LETTERS
   const { results } = await db.prepare(
-    `SELECT a.archive_id, a.issue_id, a.letter_id, a.title, a.date, a.read_at,
-            i.issue_number, i.title AS issue_title, i.hero_image AS issue_cover
+    `SELECT a.archive_id, a.issue_id, a.letter_id, a.title, a.date, a.read_at, a.unlocked_at,
+            i.issue_number, i.title AS issue_title, i.hero_image AS issue_cover,
+            (SELECT d.status FROM dispatches d WHERE d.correspondent_id = a.correspondent_id AND d.issue_id = a.issue_id LIMIT 1) AS parcel_status
        FROM archives a LEFT JOIN issues i ON i.issue_id = a.issue_id
       WHERE a.correspondent_id = ?1
       ORDER BY a.created_at DESC LIMIT 200`
@@ -122,7 +125,7 @@ export async function getMyMail(env, user) {
 export async function readMyLetter(env, user, archiveId) {
   const db = await getDb(env);
   const row = await db.prepare(
-    `SELECT a.archive_id, a.read_at, a.date, l.letter_id, l.title, l.type, l.body,
+    `SELECT a.archive_id, a.read_at, a.date, a.unlocked_at, a.issue_id, l.letter_id, l.title, l.type, l.body, l.audio_url,
             c.name AS character_name, c.role AS character_role, loc.name AS location_name,
             i.issue_number, i.title AS issue_title, i.hero_image AS issue_cover
        FROM archives a
@@ -133,6 +136,11 @@ export async function readMyLetter(env, user, archiveId) {
       WHERE a.archive_id = ?1 AND a.correspondent_id = ?2`
   ).bind(str(archiveId, 60), user.CORRESPONDENT_ID).first();
   if (!row) throw new ApiError('That letter is not in your registry.', 404);
+  // <Start> SEALED LETTERS: the text stays sealed until the paper letter has arrived
+  if (!row.unlocked_at) {
+    return { success: true, letter: { archive_id: row.archive_id, issue_id: row.issue_id, title: row.title, issue_number: row.issue_number, issue_title: row.issue_title, issue_cover: row.issue_cover, sealed: true } };
+  }
+  // <Finish> SEALED LETTERS
   if (!row.read_at) {
     await db.prepare('UPDATE archives SET read_at = ?1 WHERE archive_id = ?2').bind(nowIso(), row.archive_id).run();
   }
@@ -284,16 +292,17 @@ export async function adminPrepareIssue(env, issueId) {
   ).bind(issue.issue_id).all()).results;
   if (!letters.length) throw new ApiError('This issue has no published letters yet.');
 
+  // <Start> PAID-UNTIL: everyone paid up to this issue's month gets it (paper via Shopee, sealed copy in My Mail)
+  const issueMonth = String(issue.release_date || nowIso()).slice(0, 7);
   const subscribers = (await db.prepare(
-    `SELECT s.subscription_id, s.delivery, u.correspondent_id, u.name, u.email,
-            (SELECT address_id FROM postal_addresses a WHERE a.correspondent_id = u.correspondent_id AND a.is_default = 1) AS address_id
+    `SELECT s.subscription_id, s.paid_until, u.correspondent_id, u.name, u.email
        FROM subscriptions s JOIN users u ON u.correspondent_id = s.correspondent_id
-      WHERE s.status = 'ACTIVE' AND u.status = 'ACTIVE'`
-  ).all()).results;
+      WHERE s.status = 'ACTIVE' AND u.status = 'ACTIVE' AND s.paid_until IS NOT NULL AND s.paid_until >= ?1`
+  ).bind(issueMonth).all()).results;
 
   const now = nowIso();
   const today = now.slice(0, 10);
-  const summary = { subscribers: subscribers.length, mailItems: 0, dispatches: 0, emailsQueued: 0, missingAddress: 0, missingEmail: 0 };
+  const summary = { subscribers: subscribers.length, mailItems: 0, dispatches: 0, emailsQueued: 0, lastIssue: 0, month: issueMonth };
 
   for (const sub of subscribers) {
     const statements = [];
@@ -303,34 +312,30 @@ export async function adminPrepareIssue(env, issueId) {
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`
       ).bind(newId('ARC'), sub.correspondent_id, issue.issue_id, letter.letter_id, letter.type, letter.title, today, now));
     }
-    if (sub.delivery === 'POST' || sub.delivery === 'BOTH') {
-      if (sub.address_id) {
-        statements.push(db.prepare(
-          `INSERT OR IGNORE INTO dispatches (dispatch_id, correspondent_id, subscription_id, issue_id, address_id, status, prepared_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, 'PREPARING', ?6)`
-        ).bind(newId('DSP'), sub.correspondent_id, sub.subscription_id, issue.issue_id, sub.address_id, now));
-        summary.dispatches++;
-      } else {
-        summary.missingAddress++;
-      }
-    }
-    if (sub.delivery === 'EMAIL' || sub.delivery === 'BOTH') {
-      if (sub.email) {
-        const email = renderIssueEmail(env, issue, letters, sub);
-        statements.push(db.prepare(
-          `INSERT OR IGNORE INTO email_outbox (outbox_id, correspondent_id, issue_id, to_email, subject, body_text, status, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'QUEUED', ?7)`
-        ).bind(newId('OUT'), sub.correspondent_id, issue.issue_id, sub.email, email.subject, email.text, now));
-        summary.emailsQueued++;
-      } else {
-        summary.missingEmail++;
-      }
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO dispatches (dispatch_id, correspondent_id, subscription_id, issue_id, status, prepared_at)
+       VALUES (?1, ?2, ?3, ?4, 'PREPARING', ?5)`
+    ).bind(newId('DSP'), sub.correspondent_id, sub.subscription_id, issue.issue_id, now));
+    summary.dispatches++;
+    if (sub.email) {
+      const last = sub.paid_until === issueMonth;
+      if (last) summary.lastIssue++;
+      statements.push(db.prepare(
+        `INSERT OR IGNORE INTO email_outbox (outbox_id, correspondent_id, issue_id, to_email, subject, body_text, status, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'QUEUED', ?7)`
+      ).bind(newId('OUT'), sub.correspondent_id, issue.issue_id, sub.email,
+        'Issue ' + issue.issue_number + ' is on its way',
+        'Dear ' + sub.name + ',\n\nIssue ' + issue.issue_number + (issue.title ? ' (' + issue.title + ')' : '') + ' is being prepared and will reach you by post.\nWhen it arrives, tap "My letter arrived" in My Mail to open your copy online.' +
+        (last ? '\n\nThis is the last issue you have paid for. Book more months on Shopee to keep the letters coming.' : '') +
+        '\n\nWith regards,\nNarehate Postal Service', now));
+      summary.emailsQueued++;
     }
     statements.push(db.prepare('UPDATE subscriptions SET current_issue = ?1 WHERE subscription_id = ?2')
       .bind(issue.issue_number, sub.subscription_id));
     await db.batch(statements);
     summary.mailItems += letters.length;
   }
+  // <Finish> PAID-UNTIL
   return { success: true, issue: { issue_id: issue.issue_id, issue_number: issue.issue_number, title: issue.title }, summary };
 }
 
@@ -378,6 +383,12 @@ export async function adminUpdateDispatch(env, input = {}) {
        delivered_at = CASE WHEN ?1 = 'DELIVERED' THEN ?3 ELSE delivered_at END
      WHERE dispatch_id = ?4`
   ).bind(status, str(input.tracking_code, 80), now, str(input.dispatch_id, 60)).run();
+  if (status === 'DELIVERED') { // <Start>/<Finish> SEALED LETTERS: delivered opens the digital copy
+    await db.prepare(
+      `UPDATE archives SET unlocked_at = ?1 WHERE unlocked_at IS NULL AND EXISTS (
+         SELECT 1 FROM dispatches d WHERE d.dispatch_id = ?2 AND d.correspondent_id = archives.correspondent_id AND d.issue_id = archives.issue_id)`
+    ).bind(now, str(input.dispatch_id, 60)).run();
+  }
   return adminListDispatches(env);
 }
 
@@ -385,11 +396,10 @@ export async function adminListDispatches(env) {
   const db = await getDb(env);
   const { results } = await db.prepare(
     `SELECT d.dispatch_id, d.status, d.prepared_at, d.dispatched_at, d.delivered_at, d.tracking_code,
-            i.issue_number, u.name, a.postal_name, a.address, a.city, a.province, a.postal_code, a.country
+            i.issue_number, u.name, u.username, u.email, u.shopee_username
        FROM dispatches d
        LEFT JOIN issues i ON i.issue_id = d.issue_id
        LEFT JOIN users u ON u.correspondent_id = d.correspondent_id
-       LEFT JOIN postal_addresses a ON a.address_id = d.address_id
       ORDER BY d.prepared_at DESC LIMIT 500`
   ).all();
   return { success: true, dispatches: results };

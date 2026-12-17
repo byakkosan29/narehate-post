@@ -90,10 +90,22 @@ export async function getDb(env) {
       'ALTER TABLE subscriptions ADD COLUMN paid_claimed_at TEXT',
       'ALTER TABLE subscriptions ADD COLUMN paid_until TEXT',
       'ALTER TABLE users ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0',
-      'CREATE TABLE IF NOT EXISTS images ( image_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL )'
+      'CREATE TABLE IF NOT EXISTS images ( image_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL )',
+      // <Start> SHOPEE ORDERS + SEALED LETTERS
+      'CREATE TABLE IF NOT EXISTS orders ( order_id TEXT PRIMARY KEY, correspondent_id TEXT NOT NULL, shopee_order TEXT NOT NULL UNIQUE, product TEXT, status TEXT NOT NULL DEFAULT \'PENDING\', months INTEGER, from_month TEXT, to_month TEXT, note TEXT, created_at TEXT NOT NULL, decided_at TEXT )',
+      'CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(correspondent_id)',
+      'ALTER TABLE users ADD COLUMN shopee_username TEXT',
+      'ALTER TABLE users ADD COLUMN nudges_hidden TEXT',
+      'ALTER TABLE letters ADD COLUMN audio_url TEXT'
+      // <Finish> SHOPEE ORDERS + SEALED LETTERS
     ]) {
       try { await env.DB.prepare(sql).run(); } catch (e) { /* column already there */ }
     }
+    // Sealed letters: the first time this column appears, every letter already delivered stays open.
+    try {
+      await env.DB.prepare('ALTER TABLE archives ADD COLUMN unlocked_at TEXT').run();
+      await env.DB.prepare('UPDATE archives SET unlocked_at = created_at WHERE unlocked_at IS NULL').run();
+    } catch (e) { /* column already there */ }
     // <Finish> READER DETAILS + PAYMENTS
     schemaReady = true;
   }

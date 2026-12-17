@@ -705,7 +705,7 @@
 
   function validateRegistration(data, googleMode) {
     if (!data.name) return ['reg-name', 'Please write your name on the form.'];
-    if (!/^[a-z0-9_.]{3,24}$/.test(data.username)) return ['reg-username', 'Username: 3 to 24 lowercase letters, numbers, dots or underscores.'];
+    if (data.username && !/^[a-z0-9_.]{3,24}$/.test(data.username)) return ['reg-username', 'Username: 3 to 24 lowercase letters, numbers, dots or underscores. Or leave it empty and we choose one.'];
     if (!googleMode) {
       if (!data.password || data.password.length < 8) return ['reg-password', 'The password needs at least 8 characters.'];
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) return ['reg-email', 'That email address does not look complete.'];
@@ -714,7 +714,7 @@
     const dob = new Date(data.dob + 'T00:00:00');
     const age = (Date.now() - dob.getTime()) / (365.25 * 864e5);
     if (isNaN(age) || age < 0 || age > 120) return ['reg-dob', 'That date of birth cannot be right.'];
-    if (!data.gender) return ['reg-gender', 'Please choose an option for gender.'];
+    if (age < 13) return ['reg-dob', 'The Central Office registers correspondents aged 13 or older.'];
     return null;
   }
 

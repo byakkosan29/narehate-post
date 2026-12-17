@@ -36,10 +36,17 @@
        Stylesheet khusus untuk Teller Room.
        ========================================================= -->
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
   <link
     rel="stylesheet"
     href="./teller.css"
   >
+  <!-- <Start> SHARED DESIGN SYSTEM + LEDGER -->
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="./ledger.css">
+  <!-- <Finish> SHARED DESIGN SYSTEM + LEDGER -->
 
   <!-- =========================================================
        <Finish> TELLER STYLESHEET
@@ -370,21 +377,33 @@
       </div>
 
         <!-- <Start> TELLER SERVICE PANEL
-             Opens over the counter when a service is chosen. -->
+             The Ledger: opens over the counter, three tabs. -->
         <div
           id="teller-panel"
-          class="teller-panel"
+          class="teller-panel ui"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="teller-panel-title"
+          aria-labelledby="ledger-title"
           hidden
         >
-          <div class="teller-panel-card">
-            <div class="teller-panel-head">
-              <h3 id="teller-panel-title" class="teller-panel-title">Teller</h3>
-              <button type="button" id="teller-panel-close" class="teller-panel-close" aria-label="Close">×</button>
-            </div>
-            <div id="teller-panel-body" class="teller-panel-body"></div>
+          <div class="ledger ui-sheet">
+            <header class="ledger-head">
+              <div class="ledger-top">
+                <div>
+                  <h3 id="ledger-title" class="ledger-title ui-title">The Teller&rsquo;s Ledger</h3>
+                  <p class="ledger-sub">Correspondence Department</p>
+                </div>
+                <button type="button" id="ledger-close" class="ledger-close" aria-label="Close the ledger">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+                </button>
+              </div>
+              <div class="ledger-tabs" role="tablist" aria-label="Teller services">
+                <button type="button" class="ledger-tab" role="tab" data-tab="mail" aria-selected="false">My Mail <span class="count" hidden></span></button>
+                <button type="button" class="ledger-tab" role="tab" data-tab="subscription" aria-selected="false">Subscription</button>
+                <button type="button" class="ledger-tab" role="tab" data-tab="dispatch" aria-selected="false">Dispatch</button>
+              </div>
+            </header>
+            <div id="ledger-body" class="ledger-body" role="tabpanel"></div>
           </div>
         </div>
         <!-- <Finish> TELLER SERVICE PANEL -->

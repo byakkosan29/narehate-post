@@ -1,16 +1,25 @@
 /* =========================================================
    NAREHATE POSTAL SERVICE
    rooms/teller/teller.js
-   Teller services: My Mail, Subscription, Dispatch.
+   The Teller's Ledger: My Mail, Subscription, Dispatch.
    Uses the session that world.js keeps in localStorage.
+   Same API actions as before (mymail, letterread,
+   subscriptionget/start/cancel, mydispatches).
    ========================================================= */
 
 (function () {
+  'use strict';
 
   const panel = document.getElementById('teller-panel');
-  const panelTitle = document.getElementById('teller-panel-title');
-  const panelBody = document.getElementById('teller-panel-body');
-  const panelClose = document.getElementById('teller-panel-close');
+  const body = document.getElementById('ledger-body');
+  const closeButton = document.getElementById('ledger-close');
+  const tabs = Array.prototype.slice.call(document.querySelectorAll('.ledger-tab'));
+  // Mount on <body>: an animated ancestor would otherwise trap position:fixed in a small box.
+  document.body.appendChild(panel);
+  let opener = null;
+  let current = null;           // 'mail' | 'subscription' | 'dispatch'
+  let mailCache = null;         // list of letters, kept so the inbox does not reload
+  let toastTimer = null;
 
   /* ---------- helpers ---------- */
 
@@ -18,19 +27,22 @@
     try {
       const saved = JSON.parse(localStorage.getItem('NAREHATE_SESSION') || 'null');
       return saved && saved.sessionToken ? saved.sessionToken : null;
-    } catch (error) {
-      return null;
-    }
+    } catch (error) { return null; }
   }
 
   async function api(action, data) {
-    const response = await fetch('/api', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(Object.assign({ action: action, sessionToken: sessionToken() }, data || {}))
-    });
+    let response;
+    try {
+      response = await fetch('/api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(Object.assign({ action: action, sessionToken: sessionToken() }, data || {}))
+      });
+    } catch (error) {
+      throw new Error('The post office could not be reached. Check your connection and try again.');
+    }
     let result = null;
-    try { result = await response.json(); } catch (error) { /* handled below */ }
+    try { result = await response.json(); } catch (error) { /* below */ }
     if (!response.ok || !result || result.success !== true) {
       throw new Error(result && result.error ? result.error : 'The postal service did not answer.');
     }
@@ -39,210 +51,401 @@
 
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
-    Object.entries(attrs || {}).forEach(function ([key, value]) {
+    Object.entries(attrs || {}).forEach(function (pair) {
+      const key = pair[0], value = pair[1];
       if (key === 'text') node.textContent = value;
       else if (key === 'onclick') node.addEventListener('click', value);
-      else if (value !== null && value !== undefined && value !== false) node.setAttribute(key, value);
+      else if (value !== null && value !== undefined && value !== false) node.setAttribute(key, value === true ? '' : value);
     });
     (children || []).forEach(function (child) { if (child) node.appendChild(child); });
     return node;
   }
 
-  function formatDate(value) {
+  const ICONS = {
+    mail: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="11" width="36" height="26" rx="2"/><path d="m7 13 17 13 17-13"/></svg>',
+    seal: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="14"/><circle cx="24" cy="24" r="9"/><path d="M24 15v18M15 24h18"/></svg>',
+    parcel: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16 24 8l16 8v18l-16 8-16-8z"/><path d="m8 16 16 8 16-8M24 24v18"/></svg>'
+  };
+
+  function empty(icon, title, text, action) {
+    const box = el('div', { class: 'ui-empty' });
+    box.innerHTML = ICONS[icon];
+    box.appendChild(el('h4', { text: title }));
+    box.appendChild(el('p', { text: text }));
+    if (action) box.appendChild(action);
+    return box;
+  }
+
+  function formatDate(value, long) {
     if (!value) return '—';
     const date = new Date(value);
-    return isNaN(date) ? value : date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    if (isNaN(date)) return String(value);
+    return date.toLocaleDateString(undefined, { day: 'numeric', month: long ? 'long' : 'short', year: 'numeric' });
   }
 
-  function open(title) {
-    panelTitle.textContent = title;
-    panelBody.replaceChildren(el('p', { class: 'teller-panel-note', text: 'One moment, the clerk is checking the registry…' }));
-    panel.hidden = false;
+  function toast(text, isError) {
+    let node = document.getElementById('ledger-toast');
+    if (!node) {
+      node = el('div', { id: 'ledger-toast', class: 'ui ui-toast', role: 'status', 'aria-live': 'polite' });
+      document.body.appendChild(node);
+    }
+    node.textContent = text;
+    node.classList.toggle('is-error', !!isError);
+    void node.offsetWidth;
+    node.classList.add('is-on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { node.classList.remove('is-on'); }, 3200);
   }
 
-  function show(nodes) {
-    panelBody.replaceChildren.apply(panelBody, nodes);
-  }
-
-  function showError(error) {
-    const signedOut = !sessionToken() || /sign in|session/i.test(error.message);
-    show([
-      el('p', { class: 'teller-panel-error', text: signedOut
-        ? 'The teller cannot find your registry. Please enter the office again and sign in.'
-        : error.message })
+  function skeleton() {
+    return el('div', { class: 'pane', tabindex: '-1', 'aria-busy': 'true' }, [
+      el('div', { class: 'sk-rows' }, [1, 2, 3, 4].map(function () { return el('div', { class: 'ui-skel' }); }))
     ]);
   }
 
-  panelClose.addEventListener('click', function () { panel.hidden = true; });
-  panel.addEventListener('click', function (event) { if (event.target === panel) panel.hidden = true; });
-  document.addEventListener('keydown', function (event) { if (event.key === 'Escape') panel.hidden = true; });
+  function mount(node) {
+    body.replaceChildren(node);
+  }
 
-  /* ---------- SERVICE 01 — MY MAIL ---------- */
+  function showError(error) {
+    const signedOut = !sessionToken() || /sign in|session|log in/i.test(error.message);
+    mount(el('div', { class: 'pane', tabindex: '-1' }, [
+      empty('seal',
+        signedOut ? 'Your registry card is missing' : 'The clerk could not complete that',
+        signedOut ? 'Please leave the counter, enter the office again and sign in.' : error.message,
+        signedOut ? null : el('button', { type: 'button', class: 'ui-btn is-small', text: 'Try again', onclick: function () { open(current, true); } }))
+    ]));
+  }
+
+  /* ---------- the ledger shell ---------- */
+
+  function setTab(name) {
+    current = name;
+    tabs.forEach(function (tab) {
+      const on = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      tab.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  function open(name, force) {
+    if (panel.hidden) {
+      opener = document.activeElement;
+      panel.hidden = false;
+    }
+    if (name === current && !force && body.firstChild && !body.querySelector('[aria-busy="true"]')) return;
+    setTab(name);
+    mount(skeleton());
+    const render = { mail: showMail, subscription: showSubscription, dispatch: showDispatch }[name];
+    render().catch(showError);
+    if (!body.querySelector('.mail')) { /* focus moves into the pane once it has content */ }
+  }
+
+  function close() {
+    panel.hidden = true;
+    current = null;
+    if (opener && opener.focus) opener.focus();
+  }
+
+  closeButton.addEventListener('click', close);
+  panel.addEventListener('mousedown', function (event) { if (event.target === panel) close(); });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !panel.hidden) close();
+  });
+  tabs.forEach(function (tab, index) {
+    tab.addEventListener('click', function () { open(tab.dataset.tab); });
+    tab.addEventListener('keydown', function (event) {
+      let next = null;
+      if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
+      if (event.key === 'ArrowLeft') next = tabs[(index + tabs.length - 1) % tabs.length];
+      if (next) { event.preventDefault(); next.focus(); open(next.dataset.tab); }
+    });
+  });
+
+  /* ---------- MY MAIL ---------- */
+
+  function updateBadge() {
+    const unread = (mailCache || []).filter(function (item) { return !item.read_at; }).length;
+    let badge = document.querySelector('.service-badge');
+    const name = document.querySelector('[data-service="mail"] .service-name');
+    const count = tabs.filter(function (t) { return t.dataset.tab === 'mail'; })[0].querySelector('.count');
+    if (unread) {
+      if (!badge && name) badge = name.appendChild(el('span', { class: 'service-badge' }));
+      if (badge) { badge.textContent = unread; badge.setAttribute('aria-label', unread + ' unread'); }
+      count.textContent = unread; count.hidden = false;
+    } else {
+      if (badge) badge.remove();
+      count.hidden = true;
+    }
+  }
+
+  async function loadMail(force) {
+    if (!mailCache || force) mailCache = (await api('mymail')).mail || [];
+    updateBadge();
+    return mailCache;
+  }
 
   async function showMail() {
-    open('My Mail');
-    try {
-      const result = await api('mymail');
-      if (!result.mail.length) {
-        show([el('p', { class: 'teller-panel-note', text: 'No correspondence has arrived for you yet. Letters reach subscribers once a month.' })]);
-        return;
+    const mail = await loadMail(true);
+    if (!mail.length) {
+      mount(el('div', { class: 'pane', tabindex: '-1' }, [
+        empty('mail', 'No letters have arrived yet',
+          'Letters reach subscribers once a month. Once your subscription is confirmed, each new issue will be placed here.',
+          el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Open Subscription', onclick: function () { open('subscription'); } }))
+      ]));
+      return;
+    }
+    const root = el('div', { class: 'mail' });
+    const list = el('div', { class: 'mail-list', role: 'list', 'aria-label': 'Your letters' });
+    const reader = el('div', { class: 'mail-reader is-placeholder', 'aria-live': 'polite' });
+    root.appendChild(list);
+    root.appendChild(reader);
+
+    function paintList(activeId) {
+      list.replaceChildren.apply(list, mail.map(function (item) {
+        return el('button', {
+          type: 'button', role: 'listitem', 'data-id': item.archive_id,
+          class: 'mail-item' + (item.read_at ? '' : ' is-unread'),
+          'aria-current': String(item.archive_id) === String(activeId) ? 'true' : null,
+          onclick: function () { readLetter(item.archive_id); }
+        }, [
+          el('span', { class: 'when', text: 'Issue ' + (item.issue_number || '—') + ' · ' + formatDate(item.date) }),
+          el('span', { class: 'what' }, [document.createTextNode(item.title || 'Untitled letter'), item.read_at ? null : el('span', { class: 'ui-sr', text: ' (unread)' })])
+        ]);
+      }));
+    }
+
+    async function readLetter(id) {
+      paintList(id);
+      root.classList.add('is-reading');
+      reader.className = 'mail-reader';
+      reader.replaceChildren(el('div', { class: 'ui-skel', style: 'height:34px;width:60%' }), el('div', { class: 'ui-skel', style: 'height:180px' }));
+      try {
+        const letter = (await api('letterread', { archiveId: id })).letter;
+        const entry = mail.filter(function (m) { return String(m.archive_id) === String(id); })[0];
+        if (entry && !entry.read_at) { entry.read_at = new Date().toISOString(); updateBadge(); paintList(id); }
+        const at = mail.indexOf(entry);
+        const from = [letter.character_name, letter.character_role].filter(Boolean).join(', ');
+        const place = [from && ('From ' + from), letter.location_name].filter(Boolean).join(' · ');
+        reader.replaceChildren.apply(reader, [
+          el('button', { type: 'button', class: 'ui-btn is-quiet is-small mail-back', text: '← All letters', onclick: function () { root.classList.remove('is-reading'); paintList(null); } }),
+          el('p', { class: 'ui-label letter-issue', text: 'Issue ' + (letter.issue_number || '—') + (letter.issue_title ? ' · ' + letter.issue_title : '') }),
+          el('h4', { class: 'letter-title', text: letter.title || 'Untitled letter' }),
+          place ? el('p', { class: 'letter-from', text: place }) : null,
+          el('hr', { class: 'ui-rule is-ornate' }),
+          el('div', { class: 'letter-body', text: letter.body || '(This letter has no text yet.)' }),
+          el('div', { class: 'letter-nav' }, [
+            el('button', { type: 'button', class: 'ui-btn is-small', text: '← Newer', disabled: at <= 0, onclick: function () { readLetter(mail[at - 1].archive_id); } }),
+            el('button', { type: 'button', class: 'ui-btn is-small', text: 'Older →', disabled: at < 0 || at >= mail.length - 1, onclick: function () { readLetter(mail[at + 1].archive_id); } })
+          ])
+        ].filter(Boolean));
+        reader.scrollTop = 0;
+      } catch (error) {
+        reader.replaceChildren(el('p', { class: 'pane-error', text: error.message }));
       }
-      show([
-        el('ul', { class: 'teller-list' }, result.mail.map(function (item) {
-          return el('li', {}, [
-            el('button', { type: 'button', class: 'teller-list-item' + (item.read_at ? '' : ' is-unread'), onclick: function () { showLetter(item.archive_id); } }, [
-              el('span', { class: 'teller-list-meta', text: 'Issue ' + (item.issue_number || '—') + ' · ' + formatDate(item.date) }),
-              el('span', { class: 'teller-list-title', text: item.title || 'Untitled letter' })
-            ])
-          ]);
-        }))
-      ]);
-    } catch (error) { showError(error); }
+    }
+
+    paintList(null);
+    reader.appendChild(empty('mail', 'Choose a letter', 'Select a letter from the list to read it here.'));
+    mount(root);
+    // wide screens open the newest letter straight away
+    if (window.matchMedia('(min-width: 761px)').matches) readLetter(mail[0].archive_id);
   }
 
-  async function showLetter(archiveId) {
-    open('Letter');
-    try {
-      const { letter } = await api('letterread', { archiveId: archiveId });
-      const from = [letter.character_name, letter.character_role].filter(Boolean).join(', ');
-      show([
-        el('p', { class: 'teller-list-meta', text: 'Issue ' + (letter.issue_number || '—') + (letter.issue_title ? ' · ' + letter.issue_title : '') }),
-        el('h4', { class: 'teller-letter-title', text: letter.title }),
-        from || letter.location_name
-          ? el('p', { class: 'teller-letter-from', text: [from && ('From ' + from), letter.location_name].filter(Boolean).join(' · ') })
-          : null,
-        el('div', { class: 'teller-letter-body', text: letter.body || '(This letter has no text yet.)' }),
-        el('button', { type: 'button', class: 'teller-panel-button', text: '← Back to My Mail', onclick: showMail })
-      ]);
-    } catch (error) { showError(error); }
-  }
-
-  /* ---------- SERVICE 02 — SUBSCRIPTION ---------- */
+  /* ---------- SUBSCRIPTION ---------- */
 
   const STATUS_TEXT = {
-    PENDING: 'Received. The office will confirm it soon.',
-    ACTIVE: 'Active. A new letter arrives every month.',
-    INACTIVE: 'Paused by the office.'
+    PENDING: 'Received. The office will confirm it soon, and your first letter follows.',
+    ACTIVE: 'Active. A new letter is prepared for you every month.',
+    INACTIVE: 'Paused by the office. Write to the office if this looks wrong.'
   };
+  const DELIVERY_TEXT = { EMAIL: 'By email', POST: 'By post', BOTH: 'Email and post' };
 
   async function showSubscription() {
-    open('Subscription');
-    try {
-      renderSubscription(await api('subscriptionget'));
-    } catch (error) { showError(error); }
+    renderSubscription(await api('subscriptionget'));
   }
 
-  function field(label, name, value, required) {
-    return el('label', { class: 'teller-field' }, [
+  function field(label, name, value, wide, autocomplete) {
+    return el('label', { class: 'ui-field' + (wide ? ' wide' : '') }, [
       el('span', { text: label }),
-      el('input', { name: name, value: value || '', required: required ? 'required' : null, autocomplete: 'on' })
+      el('input', { class: 'ui-input', name: name, value: value || '', autocomplete: autocomplete || 'on', 'data-label': label })
     ]);
   }
 
   function renderSubscription(result) {
     const sub = result.subscription;
     const address = result.address || {};
-    const status = sub
-      ? el('p', { class: 'teller-panel-note' }, [
-          el('strong', { text: 'Status: ' + sub.status }),
-          document.createTextNode(' — ' + (STATUS_TEXT[sub.status] || '') + ' Delivery: ' + sub.delivery + '.' +
-            (sub.current_issue ? ' Latest issue: ' + sub.current_issue + '.' : ''))
-        ])
-      : el('p', { class: 'teller-panel-note', text: 'You have no subscription yet. Choose how the monthly letter should reach you.' });
+    const status = sub ? String(sub.status).toUpperCase() : null;
 
-    const delivery = el('select', { name: 'delivery' }, ['EMAIL', 'POST', 'BOTH'].map(function (value) {
-      const labels = { EMAIL: 'By email', POST: 'By post (paper letter)', BOTH: 'Email and post' };
-      return el('option', { value: value, selected: sub && sub.delivery === value ? 'selected' : null, text: labels[value] });
-    }));
+    const facts = el('dl', { class: 'plan-facts' });
+    function fact(k, v) { facts.appendChild(el('div', {}, [el('dt', { text: k }), el('dd', { text: v })])); }
+    if (sub) {
+      fact('Delivery', DELIVERY_TEXT[sub.delivery] || sub.delivery);
+      fact('Latest issue', sub.current_issue ? String(sub.current_issue) : 'Not yet delivered');
+      if (sub.started_at || sub.created_at) fact('Since', formatDate(sub.started_at || sub.created_at, true));
+    }
 
-    const addressBox = el('fieldset', { class: 'teller-fieldset' }, [
-      el('legend', { text: 'Postal address (for paper letters)' }),
-      field('Name on the envelope', 'postal_name', address.postal_name),
-      field('Street address', 'address', address.address),
-      field('City', 'city', address.city),
-      field('Province', 'province', address.province),
-      field('Postal code', 'postal_code', address.postal_code),
-      field('Country', 'country', address.country || 'Indonesia')
+    const card = el('div', { class: 'plan-card' }, sub ? [
+      el('h4', { text: 'Monthly letter' }),
+      el('div', {}, [el('span', { class: 'ui-seal is-' + status.toLowerCase(), text: status.charAt(0) + status.slice(1).toLowerCase() })]),
+      el('p', { class: 'ui-muted', style: 'margin:0', text: STATUS_TEXT[status] || '' }),
+      facts
+    ] : [
+      el('h4', { text: 'No subscription yet' }),
+      el('p', { class: 'ui-muted', style: 'margin:0', text: 'Choose how the monthly letter should reach you. The office confirms new subscriptions by hand, so it begins as pending.' })
     ]);
 
-    const message = el('p', { class: 'teller-panel-error', hidden: 'hidden' });
+    // delivery: a three-way choice
+    const radios = ['EMAIL', 'POST', 'BOTH'].map(function (value) {
+      const input = el('input', { type: 'radio', name: 'delivery', value: value, checked: (sub ? sub.delivery : 'EMAIL') === value });
+      return el('label', {}, [input, el('span', { text: { EMAIL: 'Email', POST: 'Post', BOTH: 'Both' }[value] })]);
+    });
+    const seg = el('div', { class: 'ui-seg', role: 'radiogroup', 'aria-label': 'Delivery' }, radios);
 
-    const form = el('form', { class: 'teller-form' }, [
-      el('label', { class: 'teller-field' }, [el('span', { text: 'Delivery' }), delivery]),
+    const addressBox = el('div', { class: 'plan-address' }, [
+      field('Name on the envelope', 'postal_name', address.postal_name, true, 'name'),
+      field('Street address', 'address', address.address, true, 'street-address'),
+      field('City', 'city', address.city, false, 'address-level2'),
+      field('Province', 'province', address.province, false, 'address-level1'),
+      field('Postal code', 'postal_code', address.postal_code, false, 'postal-code'),
+      field('Country', 'country', address.country || 'Indonesia', false, 'country-name')
+    ]);
+    const message = el('p', { class: 'ui-error', hidden: true, role: 'alert' });
+    const submit = el('button', { type: 'submit', class: 'ui-btn is-primary', text: sub ? 'Save changes' : 'Subscribe' });
+
+    const form = el('form', { class: 'plan-form', novalidate: true }, [
+      el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'How should the letter reach you?' }), seg]),
       addressBox,
       message,
-      el('button', { type: 'submit', class: 'teller-panel-button', text: sub ? 'Save changes' : 'Subscribe' })
+      el('div', { class: 'plan-actions' }, [submit])
     ]);
 
-    function toggleAddress() { addressBox.hidden = delivery.value === 'EMAIL'; }
-    delivery.addEventListener('change', toggleAddress);
+    function selected() { return form.querySelector('input[name="delivery"]:checked').value; }
+    function toggleAddress() { addressBox.hidden = selected() === 'EMAIL'; }
+    seg.addEventListener('change', toggleAddress);
     toggleAddress();
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       message.hidden = true;
+      form.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+      const delivery = selected();
       const data = Object.fromEntries(new FormData(form).entries());
-      const payload = { delivery: data.delivery };
-      if (data.delivery !== 'EMAIL') {
+      const payload = { delivery: delivery };
+      if (delivery !== 'EMAIL') {
+        const missing = [['postal_name', 'the name on the envelope'], ['address', 'a street address'], ['city', 'a city'], ['postal_code', 'a postal code'], ['country', 'a country']]
+          .filter(function (pair) { return !String(data[pair[0]] || '').trim(); })[0];
+        if (missing) {
+          const input = form.querySelector('[name="' + missing[0] + '"]');
+          input.setAttribute('aria-invalid', 'true');
+          message.textContent = 'Paper letters need ' + missing[1] + '.';
+          message.hidden = false;
+          input.focus();
+          return;
+        }
         payload.address = {
           postal_name: data.postal_name, address: data.address, city: data.city,
           province: data.province, postal_code: data.postal_code, country: data.country
         };
       }
+      submit.setAttribute('aria-busy', 'true');
       try {
-        renderSubscription(await api('subscriptionstart', payload));
+        const result = await api('subscriptionstart', payload);
+        renderSubscription(result);
+        toast(sub ? 'Your changes are saved.' : 'Subscribed. The office will confirm it soon.');
       } catch (error) {
+        submit.removeAttribute('aria-busy');
         message.textContent = error.message;
         message.hidden = false;
       }
     });
 
-    const nodes = [status, form];
+    const left = el('div', { style: 'display:grid;gap:16px' }, [card]);
     if (sub) {
-      nodes.push(el('button', {
-        type: 'button', class: 'teller-panel-button is-quiet', text: 'Cancel my subscription',
-        onclick: async function () {
-          if (!window.confirm('Cancel your monthly letter?')) return;
-          try { renderSubscription(await api('subscriptioncancel')); } catch (error) { showError(error); }
-        }
-      }));
+      const cancelBox = el('div', {});
+      const askButton = el('button', { type: 'button', class: 'ui-btn is-danger is-small', text: 'Cancel subscription' });
+      askButton.addEventListener('click', function () {
+        askButton.hidden = true;
+        const confirmBox = el('div', { class: 'plan-confirm', role: 'alertdialog', 'aria-label': 'Confirm cancellation' }, [
+          el('p', { text: 'Cancel your monthly letter? Letters already in My Mail stay yours.' }),
+          el('button', { type: 'button', class: 'ui-btn is-danger is-small', text: 'Yes, cancel it', onclick: async function (e) {
+            e.currentTarget.setAttribute('aria-busy', 'true');
+            try { renderSubscription(await api('subscriptioncancel')); toast('Your subscription is cancelled.'); }
+            catch (error) { showError(error); }
+          } }),
+          el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Keep it', onclick: function () { confirmBox.remove(); askButton.hidden = false; askButton.focus(); } })
+        ]);
+        cancelBox.appendChild(confirmBox);
+        confirmBox.querySelector('button').focus();
+      });
+      cancelBox.appendChild(askButton);
+      left.appendChild(cancelBox);
     }
-    show(nodes);
+
+    mount(el('div', { class: 'pane', tabindex: '-1' }, [el('div', { class: 'plan' }, [left, form])]));
   }
 
-  /* ---------- SERVICE 03 — DISPATCH ---------- */
+  /* ---------- DISPATCH ---------- */
+
+  const STEPS = [['PREPARING', 'Preparing'], ['PACKED', 'Packed'], ['DISPATCHED', 'On its way'], ['DELIVERED', 'Delivered']];
+
+  function stepIndex(status) {
+    const s = String(status || '').toUpperCase();
+    if (s === 'IN_TRANSIT') return 2;
+    const i = STEPS.map(function (p) { return p[0]; }).indexOf(s);
+    return i < 0 ? 0 : i;
+  }
 
   async function showDispatch() {
-    open('Dispatch');
-    try {
-      const result = await api('mydispatches');
-      if (!result.dispatches.length) {
-        show([el('p', { class: 'teller-panel-note', text: 'No paper letters are on their way to you. Posted letters appear here once they are prepared.' })]);
-        return;
-      }
-      show([
-        el('ul', { class: 'teller-list' }, result.dispatches.map(function (item) {
-          return el('li', { class: 'teller-list-item is-static' }, [
-            el('span', { class: 'teller-list-meta', text: 'Issue ' + (item.issue_number || '—') + ' · prepared ' + formatDate(item.prepared_at) }),
-            el('span', { class: 'teller-list-title', text: item.status.replace('_', ' ') + (item.tracking_code ? ' · tracking ' + item.tracking_code : '') })
-          ]);
-        }))
-      ]);
-    } catch (error) { showError(error); }
+    const result = await api('mydispatches');
+    if (!result.dispatches.length) {
+      mount(el('div', { class: 'pane', tabindex: '-1' }, [
+        empty('parcel', 'No paper letters on their way',
+          'If you choose delivery by post, each issue is packed here and you can follow it until it reaches your door.',
+          el('button', { type: 'button', class: 'ui-btn is-small', text: 'Choose delivery', onclick: function () { open('subscription'); } }))
+      ]));
+      return;
+    }
+    mount(el('div', { class: 'pane', tabindex: '-1' }, [
+      el('div', { class: 'parcels' }, result.dispatches.map(function (item) {
+        const now = stepIndex(item.status);
+        const status = String(item.status || 'PREPARING').toUpperCase();
+        const track = el('ol', { class: 'track', 'aria-label': 'Progress' }, STEPS.map(function (step, i) {
+          return el('li', { class: i < now ? 'is-done' : (i === now ? (now === 3 ? 'is-done' : 'is-now') : ''), 'aria-current': i === now ? 'step' : null, text: step[1] });
+        }));
+        const code = item.tracking_code ? el('div', { class: 'tracking-code' }, [
+          el('span', { class: 'ui-label', text: 'Tracking code' }),
+          el('code', { text: item.tracking_code }),
+          el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Copy', onclick: function (e) {
+            const b = e.currentTarget;
+            (navigator.clipboard ? navigator.clipboard.writeText(item.tracking_code) : Promise.reject()).then(function () { toast('Tracking code copied.'); }).catch(function () { toast('Press and hold the code to copy it.', true); });
+          } })
+        ]) : null;
+        return el('article', { class: 'parcel' }, [
+          el('div', { class: 'parcel-head' }, [
+            el('div', {}, [
+              el('h4', { text: 'Issue ' + (item.issue_number || '—') }),
+              el('p', { text: 'Prepared ' + formatDate(item.prepared_at, true) + (item.delivered_at ? ' · Delivered ' + formatDate(item.delivered_at, true) : '') })
+            ]),
+            el('span', { class: 'ui-seal is-' + status.toLowerCase(), text: status.replace('_', ' ').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); }) })
+          ]),
+          track,
+          code
+        ]);
+      }))
+    ]));
   }
 
   /* ---------- wire the counter buttons ---------- */
 
-  const SERVICES = { mail: showMail, subscription: showSubscription, dispatch: showDispatch };
-
   document.querySelectorAll('[data-service]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      const handler = SERVICES[button.dataset.service];
-      if (handler) handler();
-    });
+    button.addEventListener('click', function () { open(button.dataset.service); });
   });
 
   const notice = document.querySelector('.teller-notice');
   if (notice) notice.textContent = 'Your monthly letters, subscription and posted mail are kept here.';
+
+  // unread count on the counter card, without opening anything
+  if (sessionToken()) loadMail(true).catch(function () { /* the badge is a nicety */ });
 
 })();

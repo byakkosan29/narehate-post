@@ -41,11 +41,11 @@
   // Central Dispatch answers "What is happening to correspondence inside Narehate?"
   // Staff Room has no hotspot; its lock is on the server (ADMIN_TOKEN), not in this file.
   const ROOMS = {
-    map:          { title: 'Map Room',          dept: 'Cartography Department',    desc: 'Places, routes and destinations, some of them hard to reach.' },
+    map:          { title: 'Map Room',          dept: 'Cartography Department',    desc: 'Places, routes and destinations, some of them hard to reach.', art: '/assets/environments/MAP_ROOM.webp' },
     teller:       { title: 'Teller',            dept: 'Correspondence Department', desc: 'Your mail, your subscription, and letters to send.', path: '/rooms/teller/teller.html', ownBack: true },
-    archives:     { title: 'Archives',          dept: 'Archive Department',        desc: 'Historical documents and old correspondence.' },
+    archives:     { title: 'Archives',          dept: 'Archive Department',        desc: 'Historical documents and old correspondence.', art: '/assets/environments/ARCHIVES.webp' },
     notices:      { title: 'Notice Board',      dept: 'Public Information',        desc: 'Public announcements from the institution.', art: '/assets/environments/NOTIFICATION.webp' },
-    museum:       { title: 'Museum',            dept: 'Collections Department',    desc: 'Artifacts, objects and remnants left in the post.' },
+    museum:       { title: 'Museum',            dept: 'Collections Department',    desc: 'Artifacts, objects and remnants left in the post.', art: '/assets/environments/MUSEUM.webp' },
     dispatch:     { title: 'Central Dispatch',  dept: 'Central Dispatch Desk',     desc: 'What happens to correspondence once it enters Narehate.', art: '/assets/environments/DISPATCH.webp' },
     // Staff Room = the admin desk. No lobby hotspot; listed last in the Directory as staff only.
     // Opening it shows only the unlock form: every staff action is checked against ADMIN_TOKEN on the server.

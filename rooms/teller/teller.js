@@ -227,10 +227,12 @@
         const entry = mail.filter(function (m) { return String(m.archive_id) === String(id); })[0];
         if (entry && !entry.read_at) { entry.read_at = new Date().toISOString(); updateBadge(); paintList(id); }
         const at = mail.indexOf(entry);
+        const cover = /^\/api\/image\?id=IMG-[A-Z0-9]+$/.test(letter.issue_cover || '') || /^\/assets\/[\w\-./]+$/.test(letter.issue_cover || '') ? letter.issue_cover : '';
         const from = [letter.character_name, letter.character_role].filter(Boolean).join(', ');
         const place = [from && ('From ' + from), letter.location_name].filter(Boolean).join(' · ');
         reader.replaceChildren.apply(reader, [
           el('button', { type: 'button', class: 'ui-btn is-quiet is-small mail-back', text: '← All letters', onclick: function () { root.classList.remove('is-reading'); paintList(null); } }),
+          cover ? el('img', { class: 'letter-cover', src: cover, alt: '', loading: 'lazy' }) : null,
           el('p', { class: 'ui-label letter-issue', text: 'Issue ' + (letter.issue_number || '—') + (letter.issue_title ? ' · ' + letter.issue_title : '') }),
           el('h4', { class: 'letter-title', text: letter.title || 'Untitled letter' }),
           place ? el('p', { class: 'letter-from', text: place }) : null,

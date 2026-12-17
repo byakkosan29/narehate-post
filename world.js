@@ -1026,6 +1026,9 @@
   };
   const ROOM_NUM = { map: '01', teller: '02', archives: '03', notices: '04', museum: '05', dispatch: '06' };
   // The four corners every room shares with the Teller: identity, room number, footer line.
+  // <Start> COVERS: only our own picture addresses are ever used as an image source
+  function safeCover(v) { v = String(v || ''); return /^\/api\/image\?id=IMG-[A-Z0-9]+$/.test(v) || /^\/assets\/[\w\-./]+$/.test(v) ? v : ''; }
+  // <Finish> COVERS
   // <Start> FOOTER ROOM LINKS: plain text, one row, no cards
   const LINK_ORDER = ['map', 'teller', 'archives', 'notices', 'museum', 'dispatch'];
   function roomLinks(current, go) {
@@ -1165,13 +1168,14 @@
         const groups = new Map();
         mail.forEach((m) => {
           const k = m.issue_id || m.issue_number || '0';
-          if (!groups.has(k)) groups.set(k, { number: m.issue_number, title: m.issue_title, letters: [] });
+          if (!groups.has(k)) groups.set(k, { number: m.issue_number, title: m.issue_title, cover: safeCover(m.issue_cover), letters: [] });
           groups.get(k).letters.push(m);
         });
         Array.from(groups.values()).sort((a, b) => String(b.number).localeCompare(String(a.number))).forEach((g, i) => {
           const unread = g.letters.filter((l) => !l.read_at).length;
           body.appendChild(el('details', { class: 'archive-issue', open: i === 0 ? '' : null }, [
             el('summary', {}, [
+              g.cover ? el('img', { class: 'archive-cover', src: g.cover, alt: '', loading: 'lazy' }) : null,
               el('span', { class: 'archive-issue-name' }, [el('strong', { text: 'Issue ' + (g.number || '—') }), g.title ? el('span', { text: g.title }) : null]),
               el('span', { class: 'archive-issue-meta', text: g.letters.length + (g.letters.length === 1 ? ' letter' : ' letters') + (unread ? ' · ' + unread + ' unread' : '') })
             ]),

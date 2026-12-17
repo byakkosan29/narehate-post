@@ -270,3 +270,8 @@ a.room-link:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3
 @media (max-width: 560px) { .room-links { font-size: 14px; gap: 2px 10px; bottom: max(48px, calc(env(safe-area-inset-bottom) + 40px)); } }
 @media (max-width: 560px) { .room-links { left: auto; right: 16px; transform: none; bottom: 22px; justify-content: flex-end; max-width: calc(100vw - 190px); font-size: 13px; } .room-links-dot { display: none; } .room-link { padding: 4px 0 4px 8px; } body .teller-footer-copy { display: none; } }
 /* <Finish> FOOTER ROOM LINKS */
+
+/* <Start> COVERS */
+.mail-reader .letter-cover { float: right; width: 72px; height: 92px; object-fit: cover; margin: 0 0 8px 14px; border-radius: 3px; border: 1px solid rgba(90, 60, 30, 0.4); box-shadow: 0 2px 8px rgba(40, 20, 5, 0.3); }
+@media (max-width: 560px) { .mail-reader .letter-cover { width: 56px; height: 72px; } }
+/* <Finish> COVERS */

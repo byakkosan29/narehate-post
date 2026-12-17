@@ -111,7 +111,7 @@ export async function getMyMail(env, user) {
   await grantWelcomeLetter(env, user.CORRESPONDENT_ID); // <Start>/<Finish> WELCOME LETTER
   const { results } = await db.prepare(
     `SELECT a.archive_id, a.issue_id, a.letter_id, a.title, a.date, a.read_at,
-            i.issue_number, i.title AS issue_title
+            i.issue_number, i.title AS issue_title, i.hero_image AS issue_cover
        FROM archives a LEFT JOIN issues i ON i.issue_id = a.issue_id
       WHERE a.correspondent_id = ?1
       ORDER BY a.created_at DESC LIMIT 200`
@@ -124,7 +124,7 @@ export async function readMyLetter(env, user, archiveId) {
   const row = await db.prepare(
     `SELECT a.archive_id, a.read_at, a.date, l.letter_id, l.title, l.type, l.body,
             c.name AS character_name, c.role AS character_role, loc.name AS location_name,
-            i.issue_number, i.title AS issue_title
+            i.issue_number, i.title AS issue_title, i.hero_image AS issue_cover
        FROM archives a
        JOIN letters l ON l.letter_id = a.letter_id
        LEFT JOIN issues i ON i.issue_id = l.issue_id

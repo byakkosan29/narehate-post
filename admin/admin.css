@@ -218,3 +218,19 @@ td.actions { white-space: nowrap; text-align: right; }
 .todo .attn.is-ok { border-color: rgba(150, 200, 140, 0.5); }
 .quick-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 26px; }
 /* <Finish> QUICK ADD + TO-DO */
+
+/* <Start> WRITING HELPERS */
+.recover { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--t-rule-strong, rgba(226,196,140,.4)); border-radius: 8px; background: rgba(226, 196, 140, 0.12); }
+.recover span { flex: 1 1 220px; }
+.cast-add { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.cast-add-form { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cast-add-form .ui-input { width: 170px; min-height: 40px; }
+/* <Finish> WRITING HELPERS */
+
+/* <Start> TABLE ROOM: titles get space, row buttons wrap instead of running off the edge */
+.table-wrap td:first-child { min-width: 170px; }
+.table-wrap td.actions > div { display: flex; flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
+.table-wrap td.actions { min-width: 0; white-space: nowrap; }
+.table-wrap td.actions .ui-btn.is-small { padding-inline: 9px; letter-spacing: 0.08em; }
+.table-wrap td:first-child { min-width: 150px; }
+/* <Finish> TABLE ROOM */

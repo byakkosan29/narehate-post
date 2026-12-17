@@ -278,10 +278,11 @@
   function renderIssues() {
     const list = $('#issue-list');
     list.replaceChildren(...(state.issues.length ? state.issues.map((issue) => {
-      const n = state.letters.filter((l) => l.issue_id === issue.issue_id).length;
+      const mine = state.letters.filter((l) => l.issue_id === issue.issue_id);
+      const n = mine.length; const drafts = mine.filter((l) => l.status !== 'PUBLISHED').length;
       return el('button', { type: 'button', role: 'listitem', class: 'issue-pick', 'aria-current': issue.issue_id === state.issueId ? 'true' : null, onclick: () => { state.issueId = issue.issue_id; state.letterEdit = null; renderIssues(); } }, [
         el('strong', { text: issue.issue_number + ' · ' + issue.title }),
-        el('small', {}, [seal(issue.status), n + (n === 1 ? ' letter' : ' letters')])
+        el('small', {}, [seal(issue.status), n + (n === 1 ? ' letter' : ' letters') + (drafts ? ' \u00b7 ' + drafts + (drafts === 1 ? ' draft' : ' drafts') : '')])
       ]);
     }) : [empty('No issues yet', 'Create issue 001 to begin.')]));
 
@@ -332,6 +333,7 @@
       el('div', {}, [el('h3', { text: 'Issue ' + issue.issue_number + ' · ' + issue.title }), el('p', { class: 'ui-muted', style: 'margin:4px 0 0', text: (issue.release_date ? 'Releases ' + issue.release_date : 'No release date') + (issue.description ? ' — ' + issue.description : '') })]),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
         seal(issue.status),
+        el('button', { type: 'button', class: 'ui-btn is-small', text: 'Duplicate', onclick: () => guard(() => duplicateIssue(issue)) }),
         el('button', { type: 'button', class: 'ui-btn is-small', text: 'Edit details', onclick: () => { wrap.replaceChildren(el('h3', { text: 'Edit issue ' + issue.issue_number }), issueForm(issue)); } }),
         el('button', { type: 'button', class: 'ui-btn is-small is-danger', text: 'Delete', onclick: async () => {
           if (!(await confirmDialog('Delete issue ' + issue.issue_number + '?', 'Its draft letters are deleted with it. This cannot be undone. An issue that has already gone to readers cannot be deleted; archive it instead.', 'Delete issue', true))) return;
@@ -343,17 +345,28 @@
     return wrap;
   }
 
+  // <Start> DUPLICATE ISSUE: copies the details and every letter (as drafts) under the next number
+  async function duplicateIssue(issue) {
+    const nums = state.issues.map((i) => parseInt(i.issue_number, 10)).filter((n) => !isNaN(n));
+    const next = String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
+    const made = await api('adminissuesave', { issue: { issue_number: next, title: issue.title + ' (copy)', description: issue.description || '', status: 'DRAFT', price: issue.price || '', shop_url: issue.shop_url || '', cta_label: issue.cta_label || '', hero_image: issue.hero_image || '' } });
+    for (const l of state.letters.filter((x) => x.issue_id === issue.issue_id)) {
+      await api('adminlettersave', { letter: { issue_id: made.issue.issue_id, title: l.title, body: l.body, type: l.type, status: 'DRAFT', character_id: l.character_id || '', location_id: l.location_id || '' } });
+    }
+    state.issueId = made.issue.issue_id; flash('Copied as issue ' + next + '. Change its title and release date.'); await loadIssues();
+  }
+  // <Finish> DUPLICATE ISSUE
+
   function lettersPanel(issue) {
     const own = state.letters.filter((l) => l.issue_id === issue.issue_id);
     const name = (id, list, key) => { const f = list.find((x) => x[key] === id); return f ? f.name : '—'; };
     const rows = own.map((letter) => [
-      el('strong', { text: letter.title }),
-      name(letter.character_id, state.characters, 'character_id'),
-      name(letter.location_id, state.locations, 'location_id'),
-      (letter.type || 'LETTER').toLowerCase(),
+      el('span', {}, [el('strong', { text: letter.title }), el('small', { class: 'ui-muted', style: 'display:block', text: (letter.type || 'LETTER').toLowerCase() })]),
+      el('span', {}, [name(letter.character_id, state.characters, 'character_id'), el('small', { class: 'ui-muted', style: 'display:block', text: name(letter.location_id, state.locations, 'location_id') })]),
       seal(letter.status),
       actions(
         el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Edit', onclick: () => { state.letterEdit = letter; state.preview = false; renderIssues(); $('#letter-editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Duplicate', onclick: () => guard(async () => { await api('adminlettersave', { letter: { issue_id: issue.issue_id, title: letter.title + ' (copy)', body: letter.body, type: letter.type, status: 'DRAFT', character_id: letter.character_id || '', location_id: letter.location_id || '' } }); flash('Copied as a draft.'); await loadIssues(); }) }),
         el('button', { type: 'button', class: 'ui-btn is-small is-quiet is-danger', text: 'Delete', onclick: async () => {
           if (!(await confirmDialog('Delete “' + letter.title + '”?', 'A letter that has already reached a reader cannot be deleted. Set it to Draft instead.', 'Delete letter', true))) return;
           guard(async () => { await api('adminletterdelete', { letterId: letter.letter_id }); if (state.letterEdit && state.letterEdit.letter_id === letter.letter_id) state.letterEdit = null; flash('Letter deleted.'); await loadIssues(); });
@@ -362,7 +375,7 @@
     ]);
     return el('div', { class: 'panel' }, [
       el('div', { class: 'panel-head' }, [el('h3', { text: 'Letters' }), el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'New letter', onclick: () => { state.letterEdit = {}; state.preview = false; renderIssues(); $('#letter-editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); } })]),
-      table(['Title', 'From', 'Place', 'Type', 'Status', ''], rows, 'This issue has no letters yet. Write the first one.')
+      table(['Letter', 'From \u00b7 place', 'Status', ''], rows, 'This issue has no letters yet. Write the first one.')
     ]);
   }
 
@@ -370,20 +383,55 @@
     const letter = state.letterEdit;
     const isNew = !letter.letter_id;
     const draft = { title: letter.title || '', body: letter.body || '', type: letter.type || 'LETTER', status: letter.status || 'DRAFT', character_id: letter.character_id || '', location_id: letter.location_id || '' };
+    // <Start> AUTOSAVE: the draft is kept in this browser until the letter is saved
+    const draftKey = 'nps-draft:' + (letter.letter_id || 'new:' + issue.issue_id);
+    let offer = null;
+    try { const saved = JSON.parse(localStorage.getItem(draftKey) || 'null'); if (saved && (saved.title || saved.body) && (saved.title !== draft.title || saved.body !== draft.body)) offer = saved; } catch (e) { /* ignore */ }
+    const persist = () => { try { if (draft.title || draft.body) localStorage.setItem(draftKey, JSON.stringify(draft)); } catch (e) { /* storage full */ } };
+    const forget = () => { try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } };
+    const words = (t) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+    // <Finish> AUTOSAVE
     const form = el('form', { class: 'form', novalidate: true, id: 'letter-editor' });
     const sheet = el('div', { class: 'ui-sheet paper', id: 'letter-sheet' }, [form]);
 
+    // <Start> ADD WHILE WRITING: make a character or place without leaving the letter
+    function addPerson(kind, persistDraft, repaint) {
+      const isChar = kind === 'character';
+      const host = el('span', { class: 'cast-add-item' });
+      const open = el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: isChar ? '+ New character' : '+ New place', onclick: () => { host.replaceChildren(formEl); nameIn.focus(); } });
+      const nameIn = el('input', { class: 'ui-input', placeholder: isChar ? 'Name' : 'Place name', 'aria-label': isChar ? 'New character name' : 'New place name' });
+      const roleIn = el('input', { class: 'ui-input', placeholder: isChar ? 'Role (optional)' : 'Kind of place (optional)', 'aria-label': 'Role or kind' });
+      const go = () => {
+        if (!nameIn.value.trim()) { flash('A name is needed.', true); nameIn.focus(); return; }
+        guard(async () => {
+          const r = await api(isChar ? 'admincharactersave' : 'adminlocationsave', { [kind]: { name: nameIn.value.trim(), [isChar ? 'role' : 'type']: roleIn.value.trim(), status: 'ACTIVE' } });
+          await loadCastData();
+          const saved = r[kind];
+          draft[isChar ? 'character_id' : 'location_id'] = saved[isChar ? 'character_id' : 'location_id'];
+          persistDraft(); flash((isChar ? 'Character' : 'Place') + ' added and selected.'); repaint();
+        });
+      };
+      const formEl = el('span', { class: 'cast-add-form' }, [nameIn, roleIn,
+        el('button', { type: 'button', class: 'ui-btn is-small is-primary', text: 'Add', onclick: go }),
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Cancel', onclick: () => host.replaceChildren(open) })]);
+      [nameIn, roleIn].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } }));
+      host.appendChild(open);
+      return host;
+    }
+    // <Finish> ADD WHILE WRITING
+
     function paint() {
       const body = el('textarea', { class: 'ui-textarea', name: 'body', rows: 14, text: draft.body, placeholder: 'Dear Correspondent,' });
-      const count = el('span', { class: 'count', text: draft.body.length.toLocaleString() + ' characters' });
-      body.addEventListener('input', () => { draft.body = body.value; count.textContent = body.value.length.toLocaleString() + ' characters'; });
+      const countText = (t) => words(t).toLocaleString() + ' words \u00b7 ' + t.length.toLocaleString() + ' characters';
+      const count = el('span', { class: 'count', text: countText(draft.body) });
+      body.addEventListener('input', () => { draft.body = body.value; count.textContent = countText(body.value); persist(); });
       const titleInput = input('title', draft.title, { required: true });
-      titleInput.addEventListener('input', () => { draft.title = titleInput.value; });
+      titleInput.addEventListener('input', () => { draft.title = titleInput.value; persist(); });
       const typeSel = select('type', [['LETTER', 'Letter'], ['POSTCARD', 'Postcard'], ['NOTICE', 'Notice'], ['TELEGRAM', 'Telegram']], draft.type);
       const statusSel = select('status', [['DRAFT', 'Draft (not sent)'], ['PUBLISHED', 'Published (goes out in the run)']], draft.status);
       const charSel = select('character_id', state.characters.filter((c) => c.status === 'ACTIVE' || c.character_id === draft.character_id).map((c) => [c.character_id, c.name + (c.role ? ' — ' + c.role : '')]), draft.character_id, 'No character');
       const locSel = select('location_id', state.locations.filter((x) => x.status === 'ACTIVE' || x.location_id === draft.location_id).map((x) => [x.location_id, x.name]), draft.location_id, 'No place');
-      [typeSel, statusSel, charSel, locSel].forEach((s) => s.addEventListener('change', () => { draft[s.name] = s.value; }));
+      [typeSel, statusSel, charSel, locSel].forEach((s) => s.addEventListener('change', () => { draft[s.name] = s.value; persist(); }));
 
       const toggle = el('div', { class: 'tabs-mini', role: 'group', 'aria-label': 'Write or preview' }, [
         el('button', { type: 'button', 'aria-pressed': state.preview ? 'false' : 'true', text: 'Write', onclick: () => { state.preview = false; paint(); } }),
@@ -392,6 +440,13 @@
       const head = el('div', { class: 'wide panel-head' }, [el('h3', { class: 'editor-title', text: (isNew ? 'New letter' : 'Edit letter') + ' · issue ' + issue.issue_number }), toggle]);
 
       const kids = [head];
+      if (offer) {
+        kids.push(el('div', { class: 'wide recover', role: 'status' }, [
+          el('span', { text: 'Unsaved text from your last session was found.' }),
+          el('button', { type: 'button', class: 'ui-btn is-small', text: 'Recover it', onclick: () => { Object.assign(draft, offer); offer = null; paint(); } }),
+          el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Discard', onclick: () => { forget(); offer = null; paint(); } })
+        ]));
+      }
       if (state.preview) {
         const ch = state.characters.find((c) => c.character_id === draft.character_id);
         const lo = state.locations.find((x) => x.location_id === draft.location_id);
@@ -406,6 +461,7 @@
         kids.push(el('p', { class: 'ui-hint wide', text: 'This is how readers see it in My Mail.' }));
       } else {
         kids.push(field('Title', titleInput, true), field('Type', typeSel), field('Status', statusSel), field('Written by', charSel), field('Written from', locSel),
+          el('div', { class: 'wide cast-add' }, [addPerson('character', persist, paint), addPerson('location', persist, paint)]),
           el('div', { class: 'ui-field wide' }, [el('span', { text: 'Letter text' }), body, count]));
       }
       kids.push(el('div', { class: 'form-actions' }, [
@@ -419,7 +475,7 @@
       if (!draft.title.trim()) { state.preview = false; paint(); flash('A letter needs a title.', true); return; }
       guard(async () => {
         const saved = await api('adminlettersave', { letter: Object.assign({}, draft, { letter_id: letter.letter_id || '', issue_id: issue.issue_id }) });
-        state.letterEdit = null;
+        forget(); state.letterEdit = null;
         flash(draft.status === 'PUBLISHED' ? 'Letter saved and published.' : 'Letter saved as a draft.');
         await loadIssues();
       }, event.submitter);

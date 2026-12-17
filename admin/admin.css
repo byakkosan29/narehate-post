@@ -250,3 +250,10 @@ td.actions { white-space: nowrap; text-align: right; }
 .preview-list .preview { border-bottom: 1px solid var(--ui-rule, rgba(60,40,20,.25)); padding-bottom: 18px; }
 .preview-list .preview:last-child { border-bottom: 0; padding-bottom: 0; }
 /* <Finish> GUIDED ISSUE */
+
+/* <Start> IMAGE PICKER */
+.image-field .img-prev { max-width: 280px; max-height: 180px; object-fit: cover; border-radius: 6px; border: 1px solid var(--t-rule-strong, rgba(226,196,140,.4)); }
+.image-field .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.image-field label.ui-btn { cursor: pointer; }
+.image-field .ui-sr:focus + * { outline: 2px solid var(--ui-gold, #d9b36a); }
+/* <Finish> IMAGE PICKER */

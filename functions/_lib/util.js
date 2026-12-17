@@ -89,7 +89,8 @@ export async function getDb(env) {
       'ALTER TABLE users ADD COLUMN notes TEXT',
       'ALTER TABLE subscriptions ADD COLUMN paid_claimed_at TEXT',
       'ALTER TABLE subscriptions ADD COLUMN paid_until TEXT',
-      'ALTER TABLE users ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0'
+      'ALTER TABLE users ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0',
+      'CREATE TABLE IF NOT EXISTS images ( image_id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL )'
     ]) {
       try { await env.DB.prepare(sql).run(); } catch (e) { /* column already there */ }
     }

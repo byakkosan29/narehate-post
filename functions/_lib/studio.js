@@ -294,3 +294,32 @@ export async function staffClaim(env, user) {
   return { success: true, isStaff: true, canClaim: false };
 }
 /* <Finish> STAFF ACCOUNTS */
+
+/* <Start> IMAGES: small covers kept in the database (no extra service). Staff upload; anyone can view. */
+const IMAGE_TYPES = { 'image/png': [0x89, 0x50, 0x4e, 0x47], 'image/jpeg': [0xff, 0xd8, 0xff], 'image/webp': [0x52, 0x49, 0x46, 0x46] };
+const IMAGE_MAX_BASE64 = 900000; // about 650 KB of picture
+
+export async function adminImageUpload(env, input = {}) {
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(input.dataUrl || ''));
+  if (!m) throw new ApiError('Choose a PNG, JPEG or WebP picture.');
+  const mime = m[1], b64 = m[2];
+  if (b64.length > IMAGE_MAX_BASE64) throw new ApiError('That picture is too large. Use one under about 650 KB.');
+  let head;
+  try { head = Array.from(atob(b64.slice(0, 16)), (c) => c.charCodeAt(0)); } catch (e) { throw new ApiError('That picture could not be read.'); }
+  if (!IMAGE_TYPES[mime].every((byte, i) => head[i] === byte)) throw new ApiError('That file is not really a ' + mime.split('/')[1].toUpperCase() + ' picture.');
+  const db = await getDb(env);
+  const id = newId('IMG');
+  await db.prepare('INSERT INTO images (image_id, mime, data, created_at) VALUES (?1, ?2, ?3, ?4)').bind(id, mime, b64, nowIso()).run();
+  return { success: true, imageId: id, url: '/api/image?id=' + id };
+}
+
+export async function imageResponse(env, id) {
+  const db = await getDb(env);
+  const row = await db.prepare('SELECT mime, data FROM images WHERE image_id = ?1').bind(str(id, 60)).first();
+  if (!row) return new Response('Not found', { status: 404 });
+  const bin = atob(row.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { headers: { 'Content-Type': row.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" } });
+}
+/* <Finish> IMAGES */

@@ -122,7 +122,8 @@ const ADMIN = {
   adminsettingssave: (env, p) => studio.adminSaveSettings(env, p.values || {}),
   adminmarkpaid: (env, p) => studio.adminMarkPaid(env, p),
   adminuserget: (env, p) => studio.adminGetUser(env, p.correspondentId),
-  adminusersave: (env, p) => studio.adminSaveUser(env, p.user || {})
+  adminusersave: (env, p) => studio.adminSaveUser(env, p.user || {}),
+  adminimageupload: (env, p) => studio.adminImageUpload(env, p)
   // <Finish> CENTRAL CONTROL
   // <Finish> CONTENT BACKEND
 };
@@ -169,6 +170,7 @@ export async function onRequest(context) {
   const { request, env, params } = context;
   const segments = Array.isArray(params.path) ? params.path : (params.path ? [params.path] : []);
   try {
+    if (request.method === 'GET' && segments[0] === 'image') return await studio.imageResponse(env, new URL(request.url).searchParams.get('id'));
     return json(await route(request, env, segments[0]));
   } catch (error) {
     if (error instanceof ApiError) {

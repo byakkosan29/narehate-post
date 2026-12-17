@@ -114,3 +114,9 @@ Everything is checked on the server against `ADMIN_TOKEN`. The extra actions liv
 - **Staff Room, Subscriptions:** type a reference code from your bank statement and press Mark paid (or use the button in the row). The reader's "I have paid" note shows as "Says paid".
 - **Staff Room, Correspondents:** click a name to edit details, address, notes and disable an account.
 - New columns (`users.notes`, `subscriptions.paid_claimed_at`, `subscriptions.paid_until`) are added automatically on first run; `migrations/0002_*.sql` documents them.
+
+### Staff Room: easier jobs (branch `redesign`)
+- Sign in at `/admin/` with a reader account flagged as staff. The first account to press "Make this account staff" becomes the keeper; after that, staff are added in Correspondents. `ADMIN_TOKEN` is now optional.
+- Press **N** or **+ New** anywhere to add an issue, letter, notice, character or place. The home screen lists what needs doing before the next issue day.
+- Issues have a steps strip, a whole-issue preview and a publish checklist. Letters autosave in the browser and can be recovered; issues and letters can be duplicated; characters and places can be added from inside the letter editor.
+- Cover pictures are resized in the browser and stored in the database (table `images`, served from `/api/image?id=...`). Only staff can upload.

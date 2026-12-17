@@ -297,6 +297,32 @@
     detail.appendChild(publishPanel(issue));
   }
 
+  // <Start> IMAGE PICKER: choose a picture; it is shrunk in the browser, stored, and its address saved in the field
+  function imagePicker(name, current) {
+    const hidden = el('input', { type: 'hidden', name, value: current || '' });
+    const img = el('img', { class: 'img-prev', alt: '', hidden: !current, src: current || '' });
+    const note = el('span', { class: 'ui-hint', text: current ? 'Cover picture set.' : 'PNG, JPEG or WebP. It is resized for you.' });
+    const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'ui-sr', id: 'pick-' + name });
+    const remove = el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Remove', hidden: !current, onclick: () => { hidden.value = ''; img.hidden = true; img.removeAttribute('src'); remove.hidden = true; note.textContent = 'Cover removed. Save the issue to keep this.'; } });
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      guard(async () => {
+        note.textContent = 'Preparing the picture…';
+        const bmp = await createImageBitmap(f);
+        const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        let dataUrl = c.toDataURL('image/webp', 0.85); if (!dataUrl.startsWith('data:image/webp')) dataUrl = c.toDataURL('image/jpeg', 0.85);
+        const r = await api('adminimageupload', { dataUrl });
+        hidden.value = r.url; img.src = r.url; img.hidden = false; remove.hidden = false;
+        note.textContent = 'Picture ready. Save the issue to keep it.';
+      });
+    });
+    return el('div', { class: 'ui-field image-field' }, [el('span', { text: 'Cover picture' }), img,
+      el('div', { class: 'row' }, [el('label', { class: 'ui-btn is-small', for: 'pick-' + name, text: 'Choose picture' }), remove]), file, hidden, note]);
+  }
+  // <Finish> IMAGE PICKER
+
   function suggestNumber() {
     const nums = state.issues.map((i) => parseInt(i.issue_number, 10)).filter((n) => !isNaN(n));
     return String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0');
@@ -312,7 +338,7 @@
       field('Price shown to readers', input('price', issue && issue.price)),
       field('Shop link', input('shop_url', issue && issue.shop_url, { type: 'url' })),
       field('Button label', input('cta_label', issue && issue.cta_label)),
-      field('Hero image path', input('hero_image', issue && issue.hero_image, { placeholder: '/assets/…' })),
+      imagePicker('hero_image', issue && issue.hero_image),
       el('div', { class: 'form-actions' }, [
         el('button', { type: 'submit', class: 'ui-btn is-primary', text: issue ? 'Save issue' : 'Create issue' }),
         issue ? null : (state.issues.length ? el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Cancel', onclick: () => { state.issueId = state.issues[0].issue_id; renderIssues(); } }) : null)

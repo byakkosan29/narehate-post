@@ -15,6 +15,7 @@ import {
 } from '../_lib/auth.js';
 import { getDb } from '../_lib/util.js';
 import * as post from '../_lib/correspondence.js';
+import * as cms from '../_lib/cms.js';
 
 /* ---------------------------------------------------------
    PUBLIC ACTIONS (no sign-in)
@@ -88,7 +89,20 @@ const ADMIN = {
   adminsendqueued: (env, p) => post.adminSendQueued(env, p.limit),
   admindispatches: (env) => post.adminListDispatches(env),
   admindispatchupdate: (env, p) => post.adminUpdateDispatch(env, p.dispatch),
-  adminnoticesave: (env, p) => post.adminSaveNotice(env, p.notice)
+  adminnoticesave: (env, p) => post.adminSaveNotice(env, p.notice),
+  // <Start> CONTENT BACKEND (cms.js)
+  adminletterdelete: (env, p) => cms.adminDeleteLetter(env, p.letterId),
+  adminissuedelete: (env, p) => cms.adminDeleteIssue(env, p.issueId),
+  admincharacters: (env) => cms.adminListCharacters(env),
+  admincharactersave: (env, p) => cms.adminSaveCharacter(env, p.character),
+  admincharacterdelete: (env, p) => cms.adminDeleteCharacter(env, p.characterId),
+  adminlocations: (env) => cms.adminListLocations(env),
+  adminlocationsave: (env, p) => cms.adminSaveLocation(env, p.location),
+  adminlocationdelete: (env, p) => cms.adminDeleteLocation(env, p.locationId),
+  adminnotices: (env) => cms.adminListNotices(env),
+  adminnoticedelete: (env, p) => cms.adminDeleteNotice(env, p.noticeId),
+  adminusers: (env, p) => cms.adminListUsers(env, p.search)
+  // <Finish> CONTENT BACKEND
 };
 
 function checkAdmin(env, request, payload) {

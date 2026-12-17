@@ -3,8 +3,9 @@
    rooms/teller/teller.js
    The Teller's Ledger: My Mail, Subscription, Dispatch.
    Uses the session that world.js keeps in localStorage.
-   Same API actions as before (mymail, letterread,
-   subscriptionget/start/cancel, mydispatches).
+   API actions: mymail, letterread, letterarrived, myletters,
+   ordersubmit, mynudges, nudgehide, profileget/profilesave,
+   emailchange, passwordchange, mydispatches.
    ========================================================= */
 
 (function () {
@@ -147,6 +148,7 @@
     panel.hidden = true;
     document.body.classList.remove('ledger-open');
     current = null;
+    showNudges(); // <Start>/<Finish> CLERK NOTES: refresh after changes in the ledger
     if (opener && opener.focus) opener.focus();
   }
 
@@ -167,7 +169,7 @@
   /* ---------- MY MAIL ---------- */
 
   function updateBadge() {
-    const unread = (mailCache || []).filter(function (item) { return !item.read_at; }).length;
+    const unread = (mailCache || []).filter(function (item) { return !item.read_at && item.unlocked_at; }).length; // sealed letters wait
     let badge = document.querySelector('.service-badge');
     const name = document.querySelector('[data-service="mail"] .service-name');
     const count = tabs.filter(function (t) { return t.dataset.tab === 'mail'; })[0].querySelector('.count');
@@ -207,11 +209,11 @@
       list.replaceChildren.apply(list, mail.map(function (item) {
         return el('button', {
           type: 'button', role: 'listitem', 'data-id': item.archive_id,
-          class: 'mail-item' + (item.read_at ? '' : ' is-unread'),
+          class: 'mail-item' + (item.read_at || !item.unlocked_at ? '' : ' is-unread') + (item.unlocked_at ? '' : ' is-sealed'),
           'aria-current': String(item.archive_id) === String(activeId) ? 'true' : null,
           onclick: function () { readLetter(item.archive_id); }
         }, [
-          el('span', { class: 'when', text: 'Issue ' + (item.issue_number || '—') + ' · ' + formatDate(item.date) }),
+          el('span', { class: 'when', text: 'Issue ' + (item.issue_number || '—') + ' · ' + (item.unlocked_at ? formatDate(item.date) : 'Sealed, on its way') }),
           el('span', { class: 'what' }, [document.createTextNode(item.title || 'Untitled letter'), item.read_at ? null : el('span', { class: 'ui-sr', text: ' (unread)' })])
         ]);
       }));
@@ -225,6 +227,26 @@
       try {
         const letter = (await api('letterread', { archiveId: id })).letter;
         const entry = mail.filter(function (m) { return String(m.archive_id) === String(id); })[0];
+        // <Start> SEALED LETTERS: the copy opens once the paper letter has reached the reader
+        if (letter.sealed) {
+          const arrived = el('button', { type: 'button', class: 'ui-btn is-primary', text: 'My letter arrived', onclick: async function () {
+            arrived.setAttribute('aria-busy', 'true');
+            try { await api('letterarrived', { issueId: letter.issue_id }); toast('Welcome home, letter. Your copy is open.'); mailCache = null; wantedLetter = id; showMail().catch(showError); }
+            catch (error) { toast(error.message, true); arrived.removeAttribute('aria-busy'); }
+          } });
+          reader.className = 'mail-reader ui-sheet parchment is-sealed';
+          reader.replaceChildren.apply(reader, [
+            el('button', { type: 'button', class: 'ui-btn is-quiet is-small mail-back', text: '← All letters', onclick: function () { root.classList.remove('is-reading'); paintList(null); } }),
+            el('p', { class: 'ui-label letter-issue', text: 'Issue ' + (letter.issue_number || '—') + (letter.issue_title ? ' · ' + letter.issue_title : '') }),
+            el('h4', { class: 'letter-title', text: letter.title || 'A sealed letter' }),
+            el('div', { class: 'wax', 'aria-hidden': 'true' }),
+            el('p', { class: 'sealed-text', text: 'This letter is travelling to you by post. Its copy here stays sealed until the paper letter reaches your door, so you read it first in your hands.' }),
+            el('p', { class: 'ui-muted', text: 'It opens by itself a little while after it is shipped, or as soon as you tell us it has arrived.' }),
+            el('div', { class: 'letter-nav' }, [arrived])
+          ]);
+          return;
+        }
+        // <Finish> SEALED LETTERS
         if (entry && !entry.read_at) { entry.read_at = new Date().toISOString(); updateBadge(); paintList(id); }
         const at = mail.indexOf(entry);
         const cover = /^\/api\/image\?id=IMG-[A-Z0-9]+$/.test(letter.issue_cover || '') || /^\/assets\/[\w\-./]+$/.test(letter.issue_cover || '') ? letter.issue_cover : '';
@@ -260,201 +282,107 @@
   }
 
   /* ---------- SUBSCRIPTION ---------- */
+  // <Start> SHOPEE: buy on Shopee, then tell the clerk your order number
 
-  const STATUS_TEXT = {
-    PENDING: 'Awaiting payment. Transfer the amount with your reference code, and the office will confirm it.',
-    ACTIVE: 'Active. A new letter is prepared for you every month.',
-    INACTIVE: 'Paused by the office. Write to the office if this looks wrong.'
-  };
-  const DELIVERY_TEXT = { EMAIL: 'By email', POST: 'By post', BOTH: 'Email and post' };
-
-  // <Start> PAYMENTS: prices and the next issue date come from the Staff Room settings
   let siteInfo = { settings: {}, nextIssueDate: '' };
   async function loadSite() {
     try {
       const r = await fetch('/api/sitesettings');
       const j = await r.json();
       if (j && j.success) siteInfo = j;
-    } catch (error) { /* prices simply stay hidden */ }
+    } catch (error) { /* names simply stay default */ }
   }
+  function monthLong(dateText) {
+    if (!dateText) return '';
+    const d = new Date(String(dateText).slice(0, 10) + 'T00:00:00');
+    return isNaN(d) ? dateText : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  const ORDER_TEXT = { PENDING: 'With the clerk', CONFIRMED: 'Confirmed', REJECTED: 'Not matched' };
+
   async function showSubscription() {
     await loadSite();
-    renderSubscription(await api('subscriptionget'));
-  }
-  // <Finish> PAYMENTS
-
-  function field(label, name, value, wide, autocomplete) {
-    return el('label', { class: 'ui-field' + (wide ? ' wide' : '') }, [
-      el('span', { text: label }),
-      el('input', { class: 'ui-input', name: name, value: value || '', autocomplete: autocomplete || 'on', 'data-label': label })
-    ]);
+    renderLetters(await api('myletters'));
   }
 
-  function renderSubscription(result) {
-    const sub = result.subscription;
-    const address = result.address || {};
-    const status = sub ? String(sub.status).toUpperCase() : null;
-
-    const facts = el('dl', { class: 'plan-facts' });
-    function fact(k, v) { facts.appendChild(el('div', {}, [el('dt', { text: k }), el('dd', { text: v })])); }
-    if (sub) {
-      fact('Delivery', DELIVERY_TEXT[sub.delivery] || sub.delivery);
-      fact('Latest issue', sub.current_issue ? String(sub.current_issue) : 'Not yet delivered');
-      if (sub.started_at || sub.created_at) fact('Since', formatDate(sub.started_at || sub.created_at, true));
-    }
-
-    const card = el('div', { class: 'plan-card' }, sub ? [
-      el('h4', { text: sub.plan === 'SINGLE_ISSUE' ? 'Single issue' : 'Monthly letter' }),
-      el('div', {}, [el('span', { class: 'ui-seal is-' + status.toLowerCase(), text: status.charAt(0) + status.slice(1).toLowerCase() })]),
-      el('p', { class: 'ui-muted', style: 'margin:0', text: STATUS_TEXT[status] || '' }),
-      facts
-    ] : [
-      el('h4', { text: 'No subscription yet' }),
-      el('p', { class: 'ui-muted', style: 'margin:0', text: 'Choose how the monthly letter should reach you. The office confirms new subscriptions by hand, so it begins as pending.' })
+  function renderLetters(data) {
+    // 1. where the reader stands
+    const status = el('div', { class: 'plan-card' }, [
+      el('p', { class: 'ui-label', text: 'Your letters' }),
+      el('h4', { text: data.issuesLeft ? (data.issuesLeft === 1 ? 'One issue booked' : data.issuesLeft + ' issues booked') : 'No letters booked yet' }),
+      el('p', { class: 'ui-muted', style: 'margin:0', text: data.issuesLeft
+        ? 'Paid until ' + data.paidUntilLabel + '. The next issue goes out on ' + monthLong(data.nextIssueDate) + ' and travels to the address on your Shopee order.'
+        : 'Buy an issue or a few months on Shopee, then give the clerk your order number below. The next issue goes out on ' + monthLong(data.nextIssueDate) + '.' })
     ]);
 
-    // <Start> PAYMENTS: bank-transfer instructions while the subscription is pending
-    const nextDate = siteInfo.nextIssueDate ? formatDate(siteInfo.nextIssueDate, true) : '';
-    let payCard = null;
-    if (sub && status === 'PENDING' && result.payment) {
-      const pay = result.payment;
-      const rows = el('dl', { class: 'plan-facts' });
-      [['Amount', pay.amount || 'Ask the office'], ['Bank', pay.bank_name], ['Account', pay.bank_account], ['Account holder', pay.bank_holder]]
-        .forEach(function (p) { if (p[1]) rows.appendChild(el('div', {}, [el('dt', { text: p[0] }), el('dd', { text: p[1] })])); });
-      const code = el('button', { type: 'button', class: 'pay-code', title: 'Copy the reference code', text: pay.reference });
-      code.addEventListener('click', function () {
-        (navigator.clipboard ? navigator.clipboard.writeText(pay.reference) : Promise.reject())
-          .then(function () { toast('Reference code copied.'); })
-          .catch(function () { toast('Press and hold the code to copy it.', true); });
-      });
-      const claimed = !!sub.paid_claimed_at;
-      const paidButton = el('button', { type: 'button', class: 'ui-btn is-small', text: claimed ? 'Payment noted. Thank you.' : 'I have paid', disabled: claimed });
-      paidButton.addEventListener('click', async function () {
-        paidButton.setAttribute('aria-busy', 'true');
-        try { await api('paymentclaim'); toast('The office has been told. It will confirm soon.'); renderSubscription(await api('subscriptionget')); }
-        catch (error) { paidButton.removeAttribute('aria-busy'); toast(error.message, true); }
-      });
-      payCard = el('div', { class: 'plan-card pay-card' }, [
-        el('h4', { text: 'Pay by bank transfer' }),
-        el('p', { class: 'ui-muted', style: 'margin:0', text: pay.note }),
-        el('div', { class: 'pay-ref' }, [el('span', { class: 'ui-label', text: 'Your reference code' }), code]),
-        rows,
-        paidButton
+    // 2. what can be bought (Shopee links come from the Staff Room)
+    const buyable = data.products.filter(function (p) { return p.link; });
+    const shop = el('div', { class: 'shop' }, buyable.length ? buyable.map(function (p) {
+      return el('a', { class: 'shop-item', href: p.link, target: '_blank', rel: 'noopener noreferrer' }, [
+        el('span', { class: 'shop-name', text: p.label }),
+        p.price ? el('span', { class: 'shop-price', text: p.price }) : null,
+        el('span', { class: 'shop-go', text: 'Buy on Shopee ↗' })
       ]);
-    }
-    const nextLine = nextDate ? el('p', { class: 'ui-muted', style: 'margin:0', text: 'Next issue: ' + nextDate + '.' }) : null;
-    // <Finish> PAYMENTS
+    }) : [el('p', { class: 'ui-muted', text: 'The Shopee shop opens soon. Check the Notice Board for news.' })]);
 
-    // plan choice: monthly or one single issue
-    const planSeg = el('div', { class: 'ui-seg', role: 'radiogroup', 'aria-label': 'Plan' }, [
-      ['MONTHLY_LETTER', 'Every month', siteInfo.settings.price_monthly],
-      ['SINGLE_ISSUE', 'One issue', siteInfo.settings.price_single]
-    ].map(function (p) {
-      const input = el('input', { type: 'radio', name: 'plan', value: p[0], checked: (sub ? sub.plan : 'MONTHLY_LETTER') === p[0] });
-      return el('label', {}, [input, el('span', { text: p[1] + (p[2] ? ' · ' + p[2] : '') })]);
-    }));
-
-    // delivery: a three-way choice
-    const radios = ['EMAIL', 'POST', 'BOTH'].map(function (value) {
-      const input = el('input', { type: 'radio', name: 'delivery', value: value, checked: (sub ? sub.delivery : 'EMAIL') === value });
-      return el('label', {}, [input, el('span', { text: { EMAIL: 'Email', POST: 'Post', BOTH: 'Both' }[value] })]);
-    });
-    const seg = el('div', { class: 'ui-seg', role: 'radiogroup', 'aria-label': 'Delivery' }, radios);
-
-    const addressBox = el('div', { class: 'plan-address' }, [
-      field('Name on the envelope', 'postal_name', address.postal_name, true, 'name'),
-      field('Street address', 'address', address.address, true, 'street-address'),
-      field('City', 'city', address.city, false, 'address-level2'),
-      field('Province', 'province', address.province, false, 'address-level1'),
-      field('Postal code', 'postal_code', address.postal_code, false, 'postal-code'),
-      field('Country', 'country', address.country || 'Indonesia', false, 'country-name')
-    ]);
-    const message = el('p', { class: 'ui-error', hidden: true, role: 'alert' });
-    const submit = el('button', { type: 'submit', class: 'ui-btn is-primary', text: sub ? 'Save changes' : 'Subscribe' });
-
+    // 3. tell the clerk the order number
+    const msg = el('p', { class: 'ui-error', hidden: true, role: 'alert' });
+    const orderInput = el('input', { class: 'ui-input', name: 'shopeeOrder', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'e.g. 241215ABCD1234', required: true });
+    const productSel = el('select', { class: 'ui-select', name: 'product' }, [el('option', { value: '', text: 'I am not sure' })].concat(data.products.map(function (p) { return el('option', { value: p.key, text: p.label }); })));
     const form = el('form', { class: 'plan-form', novalidate: true }, [
-      el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'What would you like?' }), planSeg]),
-      el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'How should the letter reach you?' }), seg]),
-      addressBox,
-      message,
-      el('div', { class: 'plan-actions' }, [submit])
+      el('fieldset', {}, [
+        el('legend', { class: 'ui-label', text: 'Already bought on Shopee?' }),
+        el('p', { class: 'ui-muted', style: 'margin:0', text: 'Copy the order number from your Shopee order page. The clerk checks it and books your letters.' }),
+        el('div', { class: 'plan-address' }, [
+          el('label', { class: 'ui-field' }, [el('span', { text: 'Shopee order number' }), orderInput]),
+          el('label', { class: 'ui-field' }, [el('span', { text: 'What did you buy?' }), productSel])
+        ])
+      ]),
+      msg,
+      el('div', { class: 'plan-actions' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Send to the clerk' })])
     ]);
-
-    function selected() { return form.querySelector('input[name="delivery"]:checked').value; }
-    function toggleAddress() { addressBox.hidden = selected() === 'EMAIL'; }
-    seg.addEventListener('change', toggleAddress);
-    toggleAddress();
-
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      message.hidden = true;
-      form.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
-      const delivery = selected();
-      const data = Object.fromEntries(new FormData(form).entries());
-      const payload = { delivery: delivery, plan: form.querySelector('input[name="plan"]:checked').value };
-      if (delivery !== 'EMAIL') {
-        const missing = [['postal_name', 'the name on the envelope'], ['address', 'a street address'], ['city', 'a city'], ['postal_code', 'a postal code'], ['country', 'a country']]
-          .filter(function (pair) { return !String(data[pair[0]] || '').trim(); })[0];
-        if (missing) {
-          const input = form.querySelector('[name="' + missing[0] + '"]');
-          input.setAttribute('aria-invalid', 'true');
-          message.textContent = 'Paper letters need ' + missing[1] + '.';
-          message.hidden = false;
-          input.focus();
-          return;
-        }
-        payload.address = {
-          postal_name: data.postal_name, address: data.address, city: data.city,
-          province: data.province, postal_code: data.postal_code, country: data.country
-        };
-      }
-      submit.setAttribute('aria-busy', 'true');
+      msg.hidden = true;
+      orderInput.removeAttribute('aria-invalid');
+      if (!orderInput.value.trim()) { orderInput.setAttribute('aria-invalid', 'true'); orderInput.focus(); msg.textContent = 'Paste your Shopee order number first.'; msg.hidden = false; return; }
+      const button = form.querySelector('button[type="submit"]');
+      button.setAttribute('aria-busy', 'true');
       try {
-        const result = await api('subscriptionstart', payload);
-        renderSubscription(result);
-        toast(sub ? 'Your changes are saved.' : 'Subscribed. Now pay by bank transfer to begin.');
+        renderLetters(await api('ordersubmit', { shopeeOrder: orderInput.value, product: productSel.value }));
+        toast('The clerk has your order number.');
       } catch (error) {
-        submit.removeAttribute('aria-busy');
-        message.textContent = error.message;
-        message.hidden = false;
+        orderInput.setAttribute('aria-invalid', 'true');
+        msg.textContent = error.message; msg.hidden = false;
+        button.removeAttribute('aria-busy');
       }
     });
 
-    const left = el('div', { style: 'display:grid;gap:16px' }, [card, payCard, nextLine].filter(Boolean));
-    if (sub) {
-      const cancelBox = el('div', {});
-      const askButton = el('button', { type: 'button', class: 'ui-btn is-danger is-small', text: 'Cancel subscription' });
-      askButton.addEventListener('click', function () {
-        askButton.hidden = true;
-        const confirmBox = el('div', { class: 'plan-confirm', role: 'alertdialog', 'aria-label': 'Confirm cancellation' }, [
-          el('p', { text: 'Cancel your monthly letter? Letters already in My Mail stay yours.' }),
-          el('button', { type: 'button', class: 'ui-btn is-danger is-small', text: 'Yes, cancel it', onclick: async function (e) {
-            e.currentTarget.setAttribute('aria-busy', 'true');
-            try { renderSubscription(await api('subscriptioncancel')); toast('Your subscription is cancelled.'); }
-            catch (error) { showError(error); }
-          } }),
-          el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Keep it', onclick: function () { confirmBox.remove(); askButton.hidden = false; askButton.focus(); } })
-        ]);
-        cancelBox.appendChild(confirmBox);
-        confirmBox.querySelector('button').focus();
-      });
-      cancelBox.appendChild(askButton);
-      left.appendChild(cancelBox);
-    }
+    // 4. the reader's orders
+    const orders = data.orders.length ? el('ul', { class: 'orders' }, data.orders.map(function (o) {
+      const what = o.status === 'CONFIRMED' && o.from_month ? 'Booked ' + o.from_month + (o.to_month !== o.from_month ? ' to ' + o.to_month : '') : (o.status === 'REJECTED' && o.note ? o.note : formatDate(o.created_at));
+      return el('li', {}, [
+        el('code', { text: o.shopee_order }),
+        el('span', { class: 'ui-seal is-' + (o.status === 'CONFIRMED' ? 'active' : o.status === 'REJECTED' ? 'cancelled' : 'pending'), text: ORDER_TEXT[o.status] || o.status }),
+        el('span', { class: 'ui-muted', text: what })
+      ]);
+    })) : null;
 
-    mount(el('div', { class: 'pane', tabindex: '-1' }, [el('div', { class: 'plan' }, [left, form])]));
+    mount(el('div', { class: 'pane', tabindex: '-1' }, [el('div', { class: 'plan' }, [
+      el('div', { class: 'plan-left' }, [status, el('p', { class: 'ui-label', style: 'margin:18px 0 8px', text: 'Buy on Shopee' }), shop]),
+      el('div', {}, [form, orders ? el('p', { class: 'ui-label', style: 'margin:18px 0 8px', text: 'Your orders' }) : null, orders])
+    ])]));
   }
+  // <Finish> SHOPEE
 
   /* ---------- MY DETAILS ---------- */
-  // <Start> READER DETAILS: profile, address, email and password in one place
+  // <Start> READER DETAILS: only name and username are needed; the rest is optional
 
   async function showDetails() {
-    const result = await api('profileget');
-    const sub = await api('subscriptionget');
-    renderDetails(result, sub.address || result.address || {});
+    const [result, extra] = await Promise.all([api('profileget'), api('mynudges').catch(function () { return {}; })]);
+    renderDetails(result, extra.profile || null);
   }
 
-  function renderDetails(result, address) {
+  function renderDetails(result, meter) {
     const p = result.profile || {};
     const message = el('p', { class: 'ui-error', hidden: true, role: 'alert' });
 
@@ -462,27 +390,32 @@
       opts = opts || {};
       return el('label', { class: 'ui-field' + (opts.wide ? ' wide' : '') }, [
         el('span', { text: label }),
-        el(opts.area ? 'textarea' : 'input', Object.assign({ class: opts.area ? 'ui-textarea' : 'ui-input', name: name, value: opts.area ? null : (value || ''), autocomplete: opts.ac || 'on', type: opts.type || 'text' }, opts.area ? { rows: 3 } : {}))
+        el(opts.area ? 'textarea' : 'input', Object.assign({ class: opts.area ? 'ui-textarea' : 'ui-input', name: name, value: opts.area ? null : (value || ''), autocomplete: opts.ac || 'on', type: opts.type || 'text', placeholder: opts.ph || null }, opts.area ? { rows: 3 } : {}))
       ]);
     }
-    const notes = textField('Notes for the office (optional)', 'notes', p.notes, { wide: true, area: true });
+    const notes = textField('Notes for the office', 'notes', p.notes, { wide: true, area: true });
     notes.querySelector('textarea').value = p.notes || '';
+    const gender = el('label', { class: 'ui-field' }, [el('span', { text: 'Gender' }), el('select', { class: 'ui-select', name: 'gender' },
+      [['', 'Prefer not to say yet'], ['FEMALE', 'Female'], ['MALE', 'Male'], ['OTHER', 'Other'], ['PREFER_NOT_TO_SAY', 'Prefer not to say']].map(function (o) { return el('option', { value: o[0], text: o[1], selected: (p.gender || '') === o[0] }); }))]);
+
+    const meterBox = meter ? el('div', { class: 'profile-meter' }, [
+      el('span', { class: 'ui-label', text: 'Your details' }),
+      el('span', { class: 'meter', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(meter.total), 'aria-valuenow': String(meter.filled), 'aria-label': 'Details filled in' }, [el('span', { style: 'width:' + Math.round(100 * meter.filled / meter.total) + '%' })]),
+      el('span', { class: 'ui-muted', text: meter.filled + ' of ' + meter.total + ' optional details. None are required.' })
+    ]) : null;
 
     const me = el('form', { class: 'plan-form', novalidate: true }, [
+      meterBox,
       el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'About you' }), el('div', { class: 'plan-address' }, [
         textField('Name', 'name', p.name, { ac: 'name' }),
-        textField('Display handle', 'username', p.username, { ac: 'username' }),
-        textField('Phone', 'phone', p.phone, { ac: 'tel', type: 'tel' }),
-        el('div', { class: 'ui-field' }, [el('span', { text: 'Reference code' }), el('div', { class: 'ui-input is-static', text: result.reference || '' })]),
+        textField('Username', 'username', p.username, { ac: 'username' }),
+        textField('Birthday', 'birth_date', p.birth_date, { ac: 'bday', type: 'date' }),
+        gender,
+        textField('Phone', 'phone', p.phone, { ac: 'tel', type: 'tel', ph: 'optional' }),
+        textField('Shopee username', 'shopee_username', p.shopee_username, { ac: 'off', ph: 'helps the clerk match your orders' }),
+        textField('Hobbies', 'hobbies', p.hobbies, { ph: 'optional' }),
+        textField('Occupation', 'occupation', p.occupation, { ph: 'optional' }),
         notes
-      ])]),
-      el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'Postal address' }), el('div', { class: 'plan-address' }, [
-        field('Name on the envelope', 'postal_name', address.postal_name, true, 'name'),
-        field('Street address', 'address', address.address, true, 'street-address'),
-        field('City', 'city', address.city, false, 'address-level2'),
-        field('Province', 'province', address.province, false, 'address-level1'),
-        field('Postal code', 'postal_code', address.postal_code, false, 'postal-code'),
-        field('Country', 'country', address.country || 'Indonesia', false, 'country-name')
       ])]),
       message,
       el('div', { class: 'plan-actions' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save details' })])
@@ -495,15 +428,13 @@
       const button = me.querySelector('button[type="submit"]');
       button.setAttribute('aria-busy', 'true');
       try {
-        await api('profilesave', { profile: { name: d.name, username: d.username, phone: d.phone, notes: d.notes } });
-        if ([d.address, d.city, d.postal_name].some(function (v) { return String(v || '').trim(); })) {
-          await api('addresssave', { address: { postal_name: d.postal_name, address: d.address, city: d.city, province: d.province, postal_code: d.postal_code, country: d.country } });
-        }
+        await api('profilesave', { profile: d });
         try { // keep the greeting in the lobby fresh
           const saved = JSON.parse(localStorage.getItem('NAREHATE_SESSION') || 'null');
           if (saved && saved.user) { saved.user.NAME = d.name; saved.user.USERNAME = String(d.username).toLowerCase(); localStorage.setItem('NAREHATE_SESSION', JSON.stringify(saved)); }
         } catch (error) { /* not important */ }
         toast('Your details are saved.');
+        showDetails().catch(function () {});
       } catch (error) {
         message.textContent = error.message;
         message.hidden = false;
@@ -598,6 +529,36 @@
     ]));
   }
 
+  /* <Start> CLERK NOTES: small, dismissible reminders at the counter */
+  async function showNudges() {
+    if (!sessionToken()) return;
+    let data;
+    try { data = await api('mynudges'); } catch (error) { return; }
+    const old = document.getElementById('clerk-notes');
+    if (old) old.remove();
+    if (!data.nudges || !data.nudges.length) return;
+    const clerk = (siteInfo.settings && siteInfo.settings.clerk_name) || 'The clerk';
+    const LABEL = { subscription: 'Open Subscription', mail: 'Open My Mail', details: 'Open My details' };
+    const box = el('aside', { id: 'clerk-notes', class: 'clerk-notes ui-glass', 'aria-label': 'Notes from the clerk' },
+      data.nudges.slice(0, 3).map(function (n) {
+        const row = el('div', { class: 'clerk-note' }, [
+          el('p', {}, [el('strong', { text: clerk + ': ' }), document.createTextNode(n.text)]),
+          el('div', { class: 'clerk-note-actions' }, [
+            n.action ? el('button', { type: 'button', class: 'ui-btn is-small', text: LABEL[n.action] || 'Open', onclick: function () { open(n.action); } }) : null,
+            el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Dismiss', 'aria-label': 'Dismiss this note', onclick: function () {
+              row.remove();
+              if (!box.querySelector('.clerk-note')) box.remove();
+              api('nudgehide', { key: n.key }).catch(function () { /* it may show again next visit */ });
+            } })
+          ])
+        ]);
+        return row;
+      }));
+    const intro = document.querySelector('.counter-introduction');
+    if (intro) intro.after(box);
+  }
+  /* <Finish> CLERK NOTES */
+
   /* ---------- wire the counter buttons ---------- */
 
   document.querySelectorAll('[data-service]').forEach(function (button) {
@@ -610,6 +571,7 @@
   loadSite().then(function () {
     const line = siteInfo.settings && siteInfo.settings.text_teller_intro;
     if (notice && line) notice.textContent = line;
+    showNudges();
   });
   // <Finish> SITE TEXT
 

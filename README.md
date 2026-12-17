@@ -42,16 +42,17 @@ Every push to `main` deploys again on its own.
 
 ## How the monthly letter works
 
-1. A reader signs up and picks **Subscription** at the Teller (email, post, or both; post needs an address). The subscription starts as **PENDING**.
-2. In `/admin/` → *Subscribers*, set it to **ACTIVE** (for example once they've paid). Only ACTIVE subscriptions receive letters.
-3. Each month: *Issues & letters* → create the issue (e.g. `002`), write its letters, set them to **PUBLISHED**.
-4. *Monthly run* → **Step 1 · Prepare this issue**. For every active subscriber this:
-   - puts the letters into their **My Mail** at the Teller,
-   - creates a **paper dispatch** for post/both readers (see *Paper dispatch* for the envelope list),
-   - **queues** one email per email/both reader.
+1. A reader signs up (name, email, password and birthday; 13 or older). Everything else is optional and can be filled in later under **Details** at the Teller.
+2. The reader buys on **Shopee** (one issue, monthly, or 3/6/12 months; the links and prices are set in *Site settings*), then pastes the Shopee order number at the Teller → **Subscription**. The order shows as *With the clerk*.
+3. In `/admin/` → *Shopee orders*, find the order in Shopee Seller Centre and press **Confirm and book** (or **Not matched**, with a note). Confirming adds the months: the reader is now *paid until* a month (the next issue month, or straight after their current paid month).
+4. Each month: *Issues & letters* → create the issue (e.g. `002`), write its letters, publish them. The issue's release date decides its month.
+5. *Monthly run* → **Step 1 · Prepare this issue**. For every reader paid up to that month this:
+   - puts the letters into their **My Mail**, **sealed** until the paper letter arrives,
+   - creates a **paper dispatch** (ship it to the address on their Shopee order; the site keeps no postal address),
+   - **queues** an email (with a "last paid issue" line when it is their last one).
    Running it twice is safe; nothing is duplicated. **It never sends anything.**
-5. **Step 2 · Send queued emails** sends the queue in batches of 25, and only once email sending is switched on (below).
-6. Update paper letters in *Paper dispatch* (PACKED → DISPATCHED → DELIVERED, plus a tracking code). Readers see it under **Dispatch** at the Teller.
+6. A sealed letter opens when the reader taps **My letter arrived**, when you mark the parcel **Delivered** in *Paper dispatch*, or by itself 14 days after it ships (*Site settings* → days).
+7. **Step 2 · Send queued emails** sends the queue in batches of 25, once email sending is switched on (below).
 
 ## Email sending (off until you choose a service)
 
@@ -109,11 +110,12 @@ Everything is checked on the server against `ADMIN_TOKEN`. The extra actions liv
 
 ## Reader journey and central control (redesign branch)
 
-- **Reader:** register, receive the welcome letter (Laika Amberwood) in My Mail, then subscribe at the Teller (every month, or one issue; Email, Post or Both). Payment is a bank transfer with a personal reference code (`NRH-` plus the correspondent number). The Teller's **Details** tab lets readers edit their name, handle, phone, address and notes, and change email and password (both ask for the current password).
-- **Staff Room, Site settings:** price, issue day (default the 15th), sign-ups open/closed, bank details, welcome letter and a few lines of site wording. Stored in the existing `config` table, so no new table.
-- **Staff Room, Subscriptions:** type a reference code from your bank statement and press Mark paid (or use the button in the row). The reader's "I have paid" note shows as "Says paid".
-- **Staff Room, Correspondents:** click a name to edit details, address, notes and disable an account.
-- New columns (`users.notes`, `subscriptions.paid_claimed_at`, `subscriptions.paid_until`) are added automatically on first run; `migrations/0002_*.sql` documents them.
+- **Reader:** register (birthday required, 13+; username is made from the email if left empty), receive the welcome letter (Laika Amberwood) in My Mail, and get short notes from the clerk at the Teller counter (order waiting, last paid issue, letter on its way, add your birthday). Notes can be dismissed. **Details** shows how many optional details are filled in, and lets readers edit name, username, birthday, gender, phone, Shopee username, hobbies, occupation and notes, and change email and password.
+- **Payment is only on Shopee.** No bank details, reference codes or postal addresses are kept on the site, and there is no Email/Post choice: everyone gets paper.
+- **Staff Room, Site settings:** issue day (default the 15th), sign-ups open/closed, days before a sealed letter opens by itself, the clerk's name, Shopee links and prices, welcome letter and some site wording.
+- **Staff Room, Shopee orders:** confirm or reject order numbers readers send. **Subscriptions** shows each reader's paid-until month.
+- **Staff Room, Correspondents:** click a name to see their details, booked months and Shopee orders, edit name, email, Shopee username and notes, give Staff Room access or disable the account.
+- New tables and columns (`orders`, `users.shopee_username`, `users.nudges_hidden`, `archives.unlocked_at`, `letters.audio_url` for later) are added automatically on first run.
 
 ### Staff Room: easier jobs (branch `redesign`)
 - Sign in at `/admin/` with a reader account flagged as staff. The first account to press "Make this account staff" becomes the keeper; after that, staff are added in Correspondents. `ADMIN_TOKEN` is now optional.

@@ -164,7 +164,7 @@
   /* ---------- navigation ---------- */
   const loaders = {
     overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices,
-    settings: loadSettings, correspondents: () => loadUsers(), subscribers: loadSubscribers, monthly: loadMonthly, dispatch: loadDispatches
+    settings: loadSettings, correspondents: () => loadUsers(), subscribers: loadSubscribers, orders: loadOrders, monthly: loadMonthly, dispatch: loadDispatches
   };
   function show(tab) {
     if (!loaders[tab]) tab = 'overview';
@@ -186,11 +186,12 @@
   async function loadOverview() {
     const [{ counts, emailReady }, issueData, site] = await Promise.all([api('adminoverview'), api('adminissues'), api('sitesettings')]);
     state.counts = counts; state.emailReady = emailReady; state.issues = issueData.issues; state.letters = issueData.letters;
-    const labels = [['correspondents', 'Correspondents'], ['activeSubscriptions', 'Active subscriptions'], ['pendingSubscriptions', 'Waiting for you'], ['issues', 'Issues'], ['letters', 'Letters'], ['queuedEmails', 'Emails queued']];
+    const labels = [['correspondents', 'Correspondents'], ['activeSubscriptions', 'Active subscriptions'], ['pendingOrders', 'Shopee orders waiting'], ['issues', 'Issues'], ['letters', 'Letters'], ['queuedEmails', 'Emails queued']];
     $('#counts').replaceChildren(...labels.map(([k, l]) => el('div', {}, [el('dd', { text: String(counts[k]) }), el('dt', { text: l })])));
     const pending = $('#nav-pending');
     pending.textContent = counts.pendingSubscriptions;
     pending.hidden = !counts.pendingSubscriptions;
+    setOrderCount(counts.pendingOrders);
 
     const cards = [];
     // <Start> TO-DO CARDS
@@ -213,6 +214,7 @@
       cards.push(todo('Issue ' + latest.issue_number + ' \u00b7 ' + latest.title, 'Next post: ' + when + '. ' + (ready ? 'Everything is ready.' : 'Not ready: ' + problems.join(', ') + '.'),
         ready ? 'Open issue' : 'Finish it', () => { state.issueId = latest.issue_id; state.letterEdit = null; show('issues'); }, !ready, ready ? 'ok' : 'warn'));
     }
+    if (counts.pendingOrders) cards.push(todo('Shopee orders waiting', counts.pendingOrders + (counts.pendingOrders === 1 ? ' reader has' : ' readers have') + ' sent an order number. Match it in Shopee, then confirm.', 'Review orders', () => show('orders'), true, 'warn'));
     if (counts.pendingSubscriptions) cards.push(todo('Payments waiting', counts.pendingSubscriptions + (counts.pendingSubscriptions === 1 ? ' reader is' : ' readers are') + ' waiting for you to confirm payment.', 'Review', () => show('subscribers'), true, 'warn'));
     if (counts.queuedEmails && emailReady) cards.push(todo('Emails are queued', counts.queuedEmails + ' waiting to be sent.', 'Open the monthly run', () => show('monthly'), false));
     // <Finish> TO-DO CARDS
@@ -673,54 +675,101 @@
     const { subscriptions } = await api('adminsubscriptions');
     const pending = subscriptions.filter((s) => s.status === 'PENDING').length;
     const badge = $('#nav-pending'); badge.textContent = pending; badge.hidden = !pending;
-    $('#subscriber-list').replaceChildren(table(['Correspondent', 'Reference', 'Plan', 'Delivery', 'Payment', 'Status'], subscriptions.map((s) => {
+    // <Start> SHOPEE: paid-until months instead of bank references
+    $('#subscriber-list').replaceChildren(table(['Correspondent', 'Plan', 'Paid until', 'Status'], subscriptions.map((s) => {
       const sel = el('select', { class: 'ui-select', 'aria-label': 'Status of ' + s.name }, options(['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].map((v) => [v, v.charAt(0) + v.slice(1).toLowerCase()]), s.status));
       sel.addEventListener('change', () => guard(async () => { await api('adminsubscriptionstatus', { subscriptionId: s.subscription_id, status: sel.value }); flash(s.name + ' is now ' + sel.value.toLowerCase() + '.'); await loadSubscribers(); }));
-      const pay = s.status === 'PENDING'
-        ? el('span', {}, [s.paid_claimed_at ? el('span', { class: 'ui-seal is-pending', text: 'Says paid' }) : el('span', { class: 'ui-muted', text: 'Waiting' }), ' ',
-            el('button', { type: 'button', class: 'ui-btn is-small', text: 'Mark paid', onclick: (e) => guard(async () => { await api('adminmarkpaid', { subscriptionId: s.subscription_id }); flash(s.name + ' is active.'); await loadSubscribers(); }, e.currentTarget) })])
-        : (s.status === 'ACTIVE' ? 'Paid' : '—');
-      return [el('span', {}, [el('strong', { text: s.name }), ' ', el('span', { class: 'ui-muted', text: s.email || '' })]), el('code', { text: s.reference }),
-        s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.delivery.toLowerCase(), pay, sel];
-    }), 'No one has subscribed yet.'));
+      return [el('span', {}, [el('strong', { text: s.name }), ' ', el('span', { class: 'ui-muted', text: s.email || '' })]),
+        s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.paid_until ? monthName(s.paid_until) : '—', sel];
+    }), 'No one has letters booked yet.'));
+    // <Finish> SHOPEE
   }
-  $('#markpaid-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const ref = $('#markpaid-ref').value.trim();
-    if (!ref) { flash('Type the reference code first.', true); return; }
-    guard(async () => { const r = await api('adminmarkpaid', { reference: ref }); $('#markpaid-ref').value = ''; flash(r.name + ' (' + r.reference + ') is now active.'); await loadSubscribers(); }, event.submitter);
-  });
+
+  /* <Start> SHOPEE ORDERS ---------- */
+  let orderFilter = 'PENDING';
+  let productList = [];
+  function productName(key) { const p = productList.find((x) => x.key === key); return p ? p.label : (key ? key.toLowerCase() : 'Not said'); }
+  function monthName(m) { const d = new Date(String(m).slice(0, 7) + '-01T00:00:00'); return isNaN(d) ? m : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); }
+  function setOrderCount(n) { const b = $('#nav-orders'); b.textContent = n || ''; b.hidden = !n; }
+  async function loadOrders() {
+    const { orders, products } = await api('adminorders');
+    productList = products;
+    setOrderCount(orders.filter((o) => o.status === 'PENDING').length);
+    $('#order-filter').replaceChildren(...['PENDING', 'CONFIRMED', 'REJECTED', 'ALL'].map((st) => {
+      const n = st === 'ALL' ? orders.length : orders.filter((o) => o.status === st).length;
+      const label = { PENDING: 'Waiting', CONFIRMED: 'Confirmed', REJECTED: 'Not matched', ALL: 'All' }[st];
+      return el('button', { type: 'button', class: 'chip', 'aria-pressed': orderFilter === st ? 'true' : 'false', text: label + ' · ' + n, onclick: () => { orderFilter = st; guard(loadOrders); } });
+    }));
+    const shown = orders.filter((o) => orderFilter === 'ALL' || o.status === orderFilter);
+    if (!shown.length) {
+      $('#order-list').replaceChildren(empty(orderFilter === 'PENDING' ? 'No orders waiting' : 'Nothing here', orderFilter === 'PENDING' ? 'When a reader sends a Shopee order number from the Teller it appears here.' : ''));
+      return;
+    }
+    $('#order-list').replaceChildren(...shown.map((o) => {
+      const who = el('div', {}, [
+        el('strong', { text: o.name }), ' ', el('span', { class: 'ui-muted', text: '@' + o.username }),
+        el('p', { class: 'ui-muted', text: [o.shopee_username ? 'Shopee: ' + o.shopee_username : 'No Shopee username', o.email, o.paid_until ? 'paid until ' + monthName(o.paid_until) : 'nothing booked yet'].filter(Boolean).join(' · ') })
+      ]);
+      const top = el('div', { class: 'parcel-top' }, [el('code', { class: 'order-no', text: o.shopee_order }), seal(o.status)]);
+      if (o.status !== 'PENDING') {
+        return el('article', { class: 'parcel order' }, [top, who,
+          el('p', { text: (o.status === 'CONFIRMED' ? productName(o.product) + ' · ' + monthName(o.from_month) + (o.to_month !== o.from_month ? ' to ' + monthName(o.to_month) : '') : 'Not matched') + (o.note ? ' · ' + o.note : '') }),
+          el('p', { class: 'ui-muted', text: 'Sent ' + short(o.created_at) + (o.decided_at ? ' · decided ' + short(o.decided_at) : '') })]);
+      }
+      const product = select('product', products.map((p) => [p.key, p.label + ' (' + p.months + (p.months === 1 ? ' issue' : ' issues') + ')']), o.product || '', o.product ? null : 'What did they buy?');
+      const note = input('note', '', { placeholder: 'Note for the reader (optional)', 'aria-label': 'Note for the reader' });
+      const decide = (decision) => async (e) => {
+        const button = e.currentTarget;
+        if (decision === 'CONFIRM' && !product.value) { flash('Choose what they bought first.', true); product.focus(); return; }
+        if (decision === 'REJECT' && !(await confirmDialog('Not matched?', 'The reader sees that order ' + o.shopee_order + ' could not be matched' + (note.value ? ', with your note.' : '. Add a note to say why.'), 'Mark not matched', true))) return;
+        guard(async () => {
+          await api('adminorderdecide', { orderId: o.order_id, decision, product: product.value, note: note.value });
+          flash(decision === 'REJECT' ? 'Order marked not matched.' : o.name + ' is booked.');
+          await loadOrders();
+        }, button);
+      };
+      return el('article', { class: 'parcel order' }, [top, who,
+        el('p', { class: 'ui-muted', text: 'Reader says: ' + (o.product ? productName(o.product) : 'not sure') + ' · sent ' + short(o.created_at) }),
+        el('div', { class: 'parcel-fields' }, [product, note]),
+        el('div', { class: 'row' }, [
+          el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Confirm and book', onclick: decide('CONFIRM') }),
+          el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Not matched', onclick: decide('REJECT') })
+        ])
+      ]);
+    }));
+  }
+  /* <Finish> SHOPEE ORDERS */
 
   /* ---------- correspondent detail ---------- */
   async function openUser(id) {
     const r = await api('adminuserget', { correspondentId: id });
-    const u = r.user, a = r.address || {};
+    const u = r.user;
     const form = el('form', { class: 'ui-sheet paper', novalidate: true }, [
-      el('p', { class: 'editor-title', text: u.name + ' · ' + r.reference }),
+      el('p', { class: 'editor-title', text: u.name + ' · @' + u.username }),
       el('p', { class: 'ui-muted', text: u.correspondent_id + ' · joined ' + short(u.joined_at) + ' · ' + r.mailCount + (r.mailCount === 1 ? ' letter' : ' letters') + ' in My Mail' }),
       el('div', { class: 'grid2' }, [
         field('Name', input('name', u.name)), field('Email', input('email', u.email, { type: 'email' })),
         field('Phone', input('phone', u.phone)), field('Account', select('status', [['ACTIVE', 'Active'], ['DISABLED', 'Disabled']], u.status)),
         field('Staff Room access', select('is_staff', [['0', 'Reader only'], ['1', 'Staff (can open the Staff Room)']], String(Number(u.is_staff) === 1 ? 1 : 0))),
-        field('Name on the envelope', input('postal_name', a.postal_name)), field('Street address', input('address', a.address)),
-        field('City', input('city', a.city)), field('Province', input('province', a.province)),
-        field('Postal code', input('postal_code', a.postal_code)), field('Country', input('country', a.country || 'Indonesia')),
+        field('Shopee username', input('shopee_username', u.shopee_username)),
         field('Notes from the reader', el('textarea', { class: 'ui-textarea', name: 'notes', rows: 3 }), true)
       ]),
+      el('p', { class: 'ui-muted', text: [u.birth_date ? 'Birthday ' + u.birth_date : 'No birthday', u.gender ? u.gender.toLowerCase().replace(/_/g, ' ') : '', u.occupation, u.hobbies ? 'likes ' + u.hobbies : ''].filter(Boolean).join(' · ') }),
       el('div', { class: 'row' }, [
         el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save correspondent' }),
         el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Close', onclick: () => $('#user-detail').replaceChildren() })
       ]),
-      el('h3', { text: 'Subscriptions' }),
-      table(['Plan', 'Delivery', 'Status', 'Since'], r.subscriptions.map((s) => [s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.delivery.toLowerCase(), seal(s.status), short(s.started_at || s.created_at)]), 'No subscription yet.')
+      el('h3', { text: 'Letters booked' }),
+      table(['Plan', 'Paid until', 'Status', 'Since'], r.subscriptions.map((s) => [s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.paid_until ? monthName(s.paid_until) : '—', seal(s.status), short(s.started_at || s.created_at)]), 'No letters booked yet.'),
+      el('h3', { text: 'Shopee orders' }),
+      table(['Order', 'Bought', 'Status', 'Months'], (r.orders || []).map((o) => [el('code', { text: o.shopee_order }), productName(o.product), seal(o.status), o.from_month ? monthName(o.from_month) + (o.to_month !== o.from_month ? ' to ' + monthName(o.to_month) : '') : (o.note || '—')]), 'No orders sent yet.')
     ]);
     form.querySelector('textarea').value = u.notes || '';
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const d = formData(form);
       guard(async () => {
-        await api('adminusersave', { user: { correspondent_id: u.correspondent_id, name: d.name, email: d.email, phone: d.phone, notes: d.notes, status: d.status, is_staff: d.is_staff === '1',
-          address: { postal_name: d.postal_name, address: d.address, city: d.city, province: d.province, postal_code: d.postal_code, country: d.country } } });
+        await api('adminusersave', { user: { correspondent_id: u.correspondent_id, name: d.name, email: d.email, phone: d.phone, notes: d.notes, status: d.status, is_staff: d.is_staff === '1', shopee_username: d.shopee_username } });
         flash('Correspondent saved.'); await loadUsers();
       }, event.submitter);
     });
@@ -738,7 +787,7 @@
     });
     const group = (title, keys, hint) => el('section', { class: 'ui-sheet paper settings-group' }, [
       el('h3', { class: 'editor-title', text: title }), hint ? el('p', { class: 'ui-muted', text: hint }) : null,
-      el('div', { class: 'grid2' }, keys.map((k) => {
+      el('div', { class: 'grid2' }, keys.filter((k) => by[k]).map((k) => {
         const f = by[k];
         if (k === 'welcome_letter_id') return field(f.label, select(k, letterList, f.value, 'No welcome letter'), true);
         if (k === 'signups_open') return field(f.label, select(k, [['1', 'Open'], ['0', 'Closed']], f.value));
@@ -747,8 +796,8 @@
       }))
     ]);
     const form = el('form', { novalidate: true, class: 'settings-form' }, [
-      group('The issue', ['issue_day', 'price_monthly', 'price_single', 'signups_open'], 'Next issue day: ' + nextIssueDate + '. Readers see this on the Notice Board and at the Teller.'),
-      group('Bank transfer', ['bank_name', 'bank_account', 'bank_holder', 'payment_note'], 'Shown to a reader once they subscribe, with their own reference code.'),
+      group('The issue', ['issue_day', 'signups_open', 'unlock_days', 'clerk_name'], 'Next issue day: ' + nextIssueDate + '. The digital copy of a letter opens when the reader says it arrived, when you mark the parcel delivered, or this many days after it ships.'),
+      group('Shopee shop', ['shopee_single', 'price_single', 'shopee_monthly', 'price_monthly', 'shopee_bundle3', 'price_bundle3', 'shopee_bundle6', 'price_bundle6', 'shopee_bundle12', 'price_bundle12'], 'Paste each Shopee product link and the price to show. Readers only see products that have a link.'),
       group('Welcome', ['welcome_letter_id'], 'Every reader receives this letter once in My Mail. Write it in Issues & letters (for example an issue 000 with Laika Amberwood as the writer), publish it, then choose it here.'),
       group('Words on the site', ['text_lobby_intro', 'text_notice_intro', 'text_teller_intro', 'text_signin_hint'], 'Leave a line empty to keep the default wording.'),
       el('div', { class: 'row' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save settings' })])
@@ -790,10 +839,10 @@
   $('#prepare-run').addEventListener('click', async (event) => {
     const issue = state.issues.find((i) => i.issue_id === $('#prepare-issue').value);
     if (!issue) { flash('Choose an issue first.', true); return; }
-    if (!(await confirmDialog('Prepare issue ' + issue.issue_number + '?', 'Letters go into every active subscriber’s My Mail and paper dispatches are prepared. Nothing is emailed in this step.', 'Prepare issue'))) return;
+    if (!(await confirmDialog('Prepare issue ' + issue.issue_number + '?', 'Readers paid up to this month get the letters, sealed in My Mail until the paper arrives, and paper dispatches are prepared. Nothing is emailed in this step.', 'Prepare issue'))) return;
     guard(async () => {
       const { summary } = await api('adminprepareissue', { issueId: issue.issue_id });
-      $('#prepare-result').textContent = `Done for ${summary.subscribers} active subscriber(s): ${summary.mailItems} letter(s) in My Mail, ${summary.dispatches} paper dispatch(es), ${summary.emailsQueued} email(s) queued. Missing address: ${summary.missingAddress}. Missing email: ${summary.missingEmail}.`;
+      $('#prepare-result').textContent = `Done for ${summary.subscribers} active subscriber(s): ${summary.mailItems} letter(s) in My Mail, ${summary.dispatches} paper dispatch(es), ${summary.emailsQueued} email(s) queued. ${summary.lastIssue ? summary.lastIssue + ' reader(s) get their last paid issue (their email says so).' : ''}`;
       flash('Issue prepared.');
       await loadMonthly();
     }, event.currentTarget);
@@ -817,14 +866,16 @@
       const status = select('status', statuses.slice(1).map((v) => [v, v.replace('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())]), d.status);
       const tracking = input('tracking_code', d.tracking_code, { placeholder: 'Tracking code', 'aria-label': 'Tracking code' });
       const save = el('button', { type: 'button', class: 'ui-btn is-small', text: 'Save', onclick: (e) => guard(async () => { await api('admindispatchupdate', { dispatch: { dispatch_id: d.dispatch_id, status: status.value, tracking_code: tracking.value } }); flash('Dispatch updated.'); await loadDispatches(); }, e.currentTarget) });
-      const envelope = [d.postal_name, d.address, [d.city, d.province, d.postal_code].filter(Boolean).join(' '), d.country].filter(Boolean).join('\n') || '(No address on file)';
+      // <Start> SHOPEE: the address lives on the Shopee order
+      const envelope = [d.name + (d.username ? '  @' + d.username : ''), d.shopee_username ? 'Shopee: ' + d.shopee_username : 'Shopee username not given', d.email || ''].filter(Boolean).join('\n') + '\nShip to the address on their Shopee order.';
+      // <Finish> SHOPEE
       return el('article', { class: 'parcel' }, [
         el('div', { class: 'parcel-top' }, [el('strong', { text: 'Issue ' + (d.issue_number || '—') }), seal(d.status)]),
         el('pre', { class: 'envelope', text: envelope }),
         el('div', { class: 'parcel-fields' }, [status, tracking]),
         el('div', {}, [save])
       ]);
-    }) : [empty('No parcels here', dispatchFilter === 'ALL' ? 'Paper dispatches appear after you prepare an issue for subscribers who chose post.' : 'Nothing has this status.')]));
+    }) : [empty('No parcels here', dispatchFilter === 'ALL' ? 'Paper dispatches appear after you prepare an issue. Marking one Delivered opens the reader’s digital copy.' : 'Nothing has this status.')]));
   }
 
   /* ---------- start ---------- */

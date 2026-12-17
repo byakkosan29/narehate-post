@@ -137,6 +137,9 @@ export async function getMyNudges(env, user) {
   const letters = await getMyLetters(env, user);
   const notes = [];
   const pending = letters.orders.filter((o) => o.status === 'PENDING');
+  // <Start> FIRST VISIT: the clerk greets a reader who has not bought anything yet
+  if (!letters.orders.length && !letters.paidUntil) notes.push({ key: 'welcome', text: 'Welcome to the Central Office. A first letter is waiting for you in My Mail. When you would like letters every month, buy them on Shopee and bring me the order number under Subscription.', action: 'mail' });
+  // <Finish> FIRST VISIT
   if (pending.length) notes.push({ key: 'order-wait', text: 'Your Shopee order ' + pending[0].shopee_order + ' is with the clerk. Your letters are booked as soon as it is confirmed.', action: 'subscription' });
   const rejected = letters.orders.find((o) => o.status === 'REJECTED' && Date.now() - Date.parse(o.decided_at || 0) < 30 * 864e5);
   if (rejected) notes.push({ key: 'order-rej-' + rejected.order_id, text: 'The clerk could not match Shopee order ' + rejected.shopee_order + (rejected.note ? ': ' + rejected.note : '.'), action: 'subscription' });

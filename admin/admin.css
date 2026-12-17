@@ -257,3 +257,15 @@ td.actions { white-space: nowrap; text-align: right; }
 .image-field label.ui-btn { cursor: pointer; }
 .image-field .ui-sr:focus + * { outline: 2px solid var(--ui-gold, #d9b36a); }
 /* <Finish> IMAGE PICKER */
+
+/* <Start> SHOPEE ORDERS */
+#order-filter { margin: 14px 0 16px; }
+#order-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.order p { margin: 0; }
+.order .parcel-fields { grid-template-columns: 1fr; }
+.order .order-no { font-size: 1.05rem; letter-spacing: 0.05em; color: var(--ui-gold); }
+.order .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ui-seal.is-confirmed { color: var(--t-active); }
+.ui-seal.is-rejected { color: var(--t-off); }
+@media (max-width: 560px) { #order-list { grid-template-columns: 1fr; } }
+/* <Finish> SHOPEE ORDERS */

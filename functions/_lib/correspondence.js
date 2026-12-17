@@ -181,6 +181,7 @@ export async function adminOverview(env) {
       correspondents: await count('SELECT COUNT(*) AS n FROM users'),
       activeSubscriptions: await count("SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'ACTIVE'"),
       pendingSubscriptions: await count("SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'PENDING'"),
+      pendingOrders: await count("SELECT COUNT(*) AS n FROM orders WHERE status = 'PENDING'"), // <Start>/<Finish> SHOPEE
       issues: await count('SELECT COUNT(*) AS n FROM issues'),
       letters: await count('SELECT COUNT(*) AS n FROM letters'),
       queuedEmails: await count("SELECT COUNT(*) AS n FROM email_outbox WHERE status = 'QUEUED'")

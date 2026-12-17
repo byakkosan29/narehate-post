@@ -233,13 +233,16 @@ export async function adminGetUser(env, correspondentId) {
   const db = await getDb(env);
   const id = str(correspondentId, 40);
   const user = await db.prepare(
-    'SELECT correspondent_id, name, username, email, phone, notes, status, is_staff, joined_at, last_login FROM users WHERE correspondent_id = ?1'
+    'SELECT correspondent_id, name, username, email, phone, notes, status, is_staff, joined_at, last_login, birth_date, gender, hobbies, occupation, shopee_username FROM users WHERE correspondent_id = ?1'
   ).bind(id).first();
   if (!user) throw new ApiError('Correspondent not found.', 404);
+  // <Start> SHOPEE: the reader's orders, newest first
+  const orders = (await db.prepare('SELECT order_id, shopee_order, product, status, from_month, to_month, note, created_at FROM orders WHERE correspondent_id = ?1 ORDER BY created_at DESC LIMIT 50').bind(id).all()).results;
+  // <Finish> SHOPEE
   const address = await db.prepare('SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(id).first();
   const subscriptions = (await db.prepare('SELECT * FROM subscriptions WHERE correspondent_id = ?1 ORDER BY created_at DESC').bind(id).all()).results;
   const mail = (await db.prepare('SELECT COUNT(*) AS n FROM archives WHERE correspondent_id = ?1').bind(id).first()).n;
-  return { success: true, user, address: address || null, subscriptions, mailCount: mail, reference: paymentReference(id) };
+  return { success: true, user, address: address || null, subscriptions, orders, mailCount: mail, reference: paymentReference(id) };
 }
 
 export async function adminSaveUser(env, input = {}) {
@@ -257,6 +260,9 @@ export async function adminSaveUser(env, input = {}) {
   }
   await db.prepare('UPDATE users SET name=?1, email=?2, phone=?3, notes=?4, status=?5 WHERE correspondent_id=?6')
     .bind(name, email || null, str(input.phone, 40) || null, str(input.notes, 500) || null, status, id).run();
+  if (input.shopee_username !== undefined) { // <Start>/<Finish> SHOPEE
+    await db.prepare('UPDATE users SET shopee_username = ?1 WHERE correspondent_id = ?2').bind(str(input.shopee_username, 60) || null, id).run();
+  }
   if (input.is_staff !== undefined) {
     const want = input.is_staff === true || input.is_staff === 1 || input.is_staff === '1' ? 1 : 0;
     // never leave the Staff Room with nobody inside

@@ -1,19 +1,35 @@
 /* =========================================================
-   NAREHATE POSTAL SERVICE — ADMIN DESK
+   NAREHATE POSTAL SERVICE — STAFF ROOM
+   admin.js: the scriptorium.
+   Every action goes to /api with the staff token in the
+   X-Admin-Token header; the server decides, never this page.
+   Token is kept in sessionStorage (this tab only).
    ========================================================= */
 (function () {
+  'use strict';
+
   const TOKEN_KEY = 'NAREHATE_ADMIN_TOKEN';
-  const $ = (selector) => document.querySelector(selector);
-  let issues = [];
-  let letters = [];
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const state = {
+    issues: [], letters: [], characters: [], locations: [],
+    issueId: null,            // selected issue ('' = creating a new one)
+    letterEdit: null,         // letter being edited, or {} for a new one, or null
+    preview: false,
+    counts: null, emailReady: false
+  };
 
   /* ---------- helpers ---------- */
   async function api(action, data) {
-    const response = await fetch('/api', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Token': sessionStorage.getItem(TOKEN_KEY) || '' },
-      body: JSON.stringify(Object.assign({ action }, data || {}))
-    });
+    let response;
+    try {
+      response = await fetch('/api', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Token': sessionStorage.getItem(TOKEN_KEY) || '' },
+        body: JSON.stringify(Object.assign({ action }, data || {}))
+      });
+    } catch (error) {
+      throw new Error('The post office could not be reached.');
+    }
     let result = null;
     try { result = await response.json(); } catch (error) { /* below */ }
     if (!response.ok || !result || result.success !== true) {
@@ -29,21 +45,34 @@
     Object.entries(attrs || {}).forEach(([key, value]) => {
       if (key === 'text') node.textContent = value;
       else if (key === 'onclick') node.addEventListener('click', value);
-      else if (value !== null && value !== undefined && value !== false) node.setAttribute(key, value);
+      else if (key === 'value') node.value = value;
+      else if (value !== null && value !== undefined && value !== false) node.setAttribute(key, value === true ? '' : value);
     });
-    (children || []).forEach((child) => child && node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child));
+    [].concat(children || []).forEach((child) => {
+      if (child === null || child === undefined || child === false) return;
+      node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+    });
     return node;
   }
 
-  function table(headers, rows) {
-    if (!rows.length) return el('p', { class: 'muted', text: 'Nothing here yet.' });
-    return el('div', { class: 'table-wrap' }, [
-      el('table', {}, [
-        el('thead', {}, [el('tr', {}, headers.map((h) => el('th', { text: h })))]),
-        el('tbody', {}, rows.map((cells) => el('tr', {}, cells.map((c) => el('td', {}, [c instanceof Node ? c : document.createTextNode(c ?? '')])))))
-      ])
-    ]);
+  const short = (value) => (value ? String(value).slice(0, 10) : '—');
+  const seal = (status) => el('span', { class: 'ui-seal is-' + String(status || 'draft').toLowerCase(), text: String(status || 'DRAFT').replace('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) });
+  const options = (list, selected, blank) => [blank ? el('option', { value: '', text: blank }) : null].concat(list.map(([value, label]) => el('option', { value, text: label, selected: value === selected })));
+
+  function table(headers, rows, emptyText) {
+    if (!rows.length) return empty('Nothing here yet', emptyText || '');
+    return el('div', { class: 'table-wrap' }, [el('table', {}, [
+      el('thead', {}, [el('tr', {}, headers.map((h) => el('th', { text: h, scope: 'col' })))]),
+      el('tbody', {}, rows.map((cells) => el('tr', {}, cells.map((c) => el('td', { class: c && c.isActions ? 'actions' : null }, [c instanceof Node ? c : document.createTextNode(c == null ? '' : String(c))])))))
+    ])]);
   }
+  function actions(...nodes) { const d = el('div', {}, nodes); d.isActions = true; return d; }
+  function empty(title, text, button) { return el('div', { class: 'empty' }, [el('h4', { text: title }), text ? el('p', { text }) : null, button]); }
+
+  function field(label, control, wide) { return el('label', { class: 'ui-field' + (wide ? ' wide' : '') }, [el('span', { text: label }), control]); }
+  function input(name, value, attrs) { return el('input', Object.assign({ class: 'ui-input', name, value: value == null ? '' : value }, attrs || {})); }
+  function select(name, list, selected, blank) { return el('select', { class: 'ui-select', name }, options(list, selected, blank)); }
+  function formData(form) { return Object.fromEntries(new FormData(form).entries()); }
 
   function flash(message, isError) {
     const box = $('#flash');
@@ -51,228 +80,437 @@
     box.className = 'flash' + (isError ? ' is-error' : '');
     box.hidden = false;
     clearTimeout(flash.timer);
-    flash.timer = setTimeout(() => { box.hidden = true; }, 6000);
+    flash.timer = setTimeout(() => { box.hidden = true; }, isError ? 9000 : 5000);
   }
 
-  function formData(form) {
-    return Object.fromEntries(new FormData(form).entries());
-  }
-
-  function fillForm(form, record) {
-    [...form.elements].forEach((input) => {
-      if (input.name && record[input.name] !== undefined) input.value = record[input.name] ?? '';
+  function confirmDialog(title, text, okLabel, danger) {
+    const dialog = $('#confirm');
+    $('#confirm-title').textContent = title;
+    $('#confirm-text').textContent = text;
+    const ok = $('#confirm-ok');
+    ok.textContent = okLabel || 'Confirm';
+    ok.classList.toggle('is-danger', !!danger);
+    ok.classList.toggle('is-primary', !danger);
+    return new Promise((resolve) => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+      dialog.returnValue = 'no';
+      dialog.showModal();
     });
   }
 
-  const short = (value) => (value ? String(value).slice(0, 10) : '—');
-
-  async function guard(task) {
+  async function guard(task, button) {
+    if (button) button.setAttribute('aria-busy', 'true');
     try { await task(); } catch (error) {
-      if (error.status === 401) { lock(); $('#unlock-error').textContent = error.message; $('#unlock-error').hidden = false; return; }
+      if (error.status === 401) { lock(); const box = $('#unlock-error'); box.textContent = error.message; box.hidden = false; return; }
       flash(error.message, true);
-    }
+    } finally { if (button) button.removeAttribute('aria-busy'); }
   }
 
-  /* ---------- unlock ---------- */
+  /* ---------- lock / unlock ---------- */
   function lock() {
     sessionStorage.removeItem(TOKEN_KEY);
     $('#desk').hidden = true;
     $('#lock').hidden = true;
     $('#unlock').hidden = false;
   }
-
   async function unlock() {
     await api('adminoverview');
     $('#unlock').hidden = true;
     $('#unlock-error').hidden = true;
     $('#desk').hidden = false;
     $('#lock').hidden = false;
-    await loadOverview();
-    await loadIssues();
+    show(location.hash.slice(1) || 'overview');
   }
-
   $('#unlock-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    sessionStorage.setItem(TOKEN_KEY, $('#token').value.trim());
+    const value = $('#token').value.trim();
+    if (!value) { $('#unlock-error').textContent = 'Enter the staff token.'; $('#unlock-error').hidden = false; return; }
+    sessionStorage.setItem(TOKEN_KEY, value);
     $('#token').value = '';
-    guard(unlock);
+    guard(unlock, event.submitter);
   });
   $('#lock').addEventListener('click', lock);
 
-  /* ---------- tabs ---------- */
+  /* ---------- navigation ---------- */
   const loaders = {
-    overview: () => loadOverview(),
-    issues: () => loadIssues(),
-    subscribers: () => loadSubscribers(),
-    monthly: () => loadIssues().then(loadOutbox),
-    dispatch: () => loadDispatches(),
-    notices: () => Promise.resolve()
+    overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices,
+    correspondents: () => loadUsers(), subscribers: loadSubscribers, monthly: loadMonthly, dispatch: loadDispatches
   };
-  document.querySelectorAll('[data-tab]').forEach((button) => {
-    button.addEventListener('click', () => {
-      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('is-active', b === button));
-      document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== button.dataset.tab; });
-      guard(loaders[button.dataset.tab]);
-    });
+  function show(tab) {
+    if (!loaders[tab]) tab = 'overview';
+    document.querySelectorAll('[data-tab]').forEach((a) => { if (a.getAttribute('aria-current')) a.removeAttribute('aria-current'); if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); });
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+    $('#side').classList.remove('is-open');
+    $('#menu-toggle').setAttribute('aria-expanded', 'false');
+    if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
+    guard(loaders[tab]);
+  }
+  window.addEventListener('hashchange', () => { if (!$('#desk').hidden) show(location.hash.slice(1)); });
+  $('#menu-toggle').addEventListener('click', () => {
+    const open = $('#side').classList.toggle('is-open');
+    $('#menu-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#side').classList.remove('is-open'); });
 
   /* ---------- overview ---------- */
   async function loadOverview() {
     const { counts, emailReady } = await api('adminoverview');
-    const labels = {
-      correspondents: 'Correspondents', activeSubscriptions: 'Active subscriptions',
-      pendingSubscriptions: 'Waiting for you', issues: 'Issues', letters: 'Letters', queuedEmails: 'Emails queued'
-    };
-    $('#counts').replaceChildren(...Object.keys(labels).map((key) =>
-      el('div', { class: 'stat' }, [el('div', { class: 'stat-number', text: String(counts[key]) }), el('div', { class: 'muted', text: labels[key] })])
-    ));
-    $('#email-state').textContent = emailReady
-      ? 'Email sending is ON.'
-      : 'Email sending is OFF. Emails are queued but nothing is sent until an email service is set up (README → Email sending).';
+    state.counts = counts; state.emailReady = emailReady;
+    const labels = [['correspondents', 'Correspondents'], ['activeSubscriptions', 'Active subscriptions'], ['pendingSubscriptions', 'Waiting for you'], ['issues', 'Issues'], ['letters', 'Letters'], ['queuedEmails', 'Emails queued']];
+    $('#counts').replaceChildren(...labels.map(([k, l]) => el('div', {}, [el('dd', { text: String(counts[k]) }), el('dt', { text: l })])));
+    const pending = $('#nav-pending');
+    pending.textContent = counts.pendingSubscriptions;
+    pending.hidden = !counts.pendingSubscriptions;
+
+    const items = [];
+    if (counts.pendingSubscriptions) items.push(['Subscriptions are waiting for your confirmation', counts.pendingSubscriptions + ' pending. Only ACTIVE subscribers receive the monthly letter.', 'Review', 'subscribers']);
+    if (!counts.issues) items.push(['No issue has been created yet', 'Start with issue 001, then add its letters.', 'Create an issue', 'issues']);
+    if (counts.queuedEmails && emailReady) items.push(['Emails are queued', counts.queuedEmails + ' waiting to be sent.', 'Open the monthly run', 'monthly']);
+    $('#attention').replaceChildren(...(items.length
+      ? items.map(([t, d, b, tab]) => el('div', { class: 'attn' }, [el('div', {}, [el('strong', { text: t }), el('p', { class: 'ui-muted', text: d })]), el('button', { type: 'button', class: 'ui-btn is-small', text: b, onclick: () => show(tab) })]))
+      : [el('div', { class: 'attn is-clear' }, [el('p', { text: 'Nothing needs your attention right now.' })])]));
+    $('#email-state').textContent = emailReady ? 'Email sending is ON.' : 'Email sending is OFF. Emails are queued but nothing is sent until an email service is set up (README → Email sending).';
   }
 
   /* ---------- issues & letters ---------- */
   async function loadIssues() {
-    ({ issues, letters } = await api('adminissues'));
-    const options = issues.map((i) => el('option', { value: i.issue_id, text: i.issue_number + ' · ' + i.title }));
-    $('#letter-form [name=issue_id]').replaceChildren(...options.map((o) => o.cloneNode(true)));
-    $('#prepare-issue').replaceChildren(...options);
-
-    $('#issue-list').replaceChildren(...issues.map((issue) => {
-      const own = letters.filter((l) => l.issue_id === issue.issue_id);
-      return el('div', { class: 'issue' }, [
-        el('div', { class: 'row spread' }, [
-          el('strong', { text: issue.issue_number + ' · ' + issue.title }),
-          el('span', { class: 'pill', text: issue.status }),
-          el('button', { class: 'quiet', text: 'Edit issue', onclick: () => {
-            fillForm($('#issue-form'), issue);
-            $('#issue-form-title').textContent = 'Edit issue ' + issue.issue_number;
-            $('#issue-form').scrollIntoView({ behavior: 'smooth' });
-          } })
-        ]),
-        own.length
-          ? el('ul', {}, own.map((letter) => el('li', {}, [
-              letter.title + ' ',
-              el('span', { class: 'pill', text: letter.status }),
-              ' ',
-              el('button', { class: 'link', text: 'edit', onclick: () => {
-                fillForm($('#letter-form'), letter);
-                $('#letter-form-title').textContent = 'Edit letter';
-                $('#letter-form').scrollIntoView({ behavior: 'smooth' });
-              } })
-            ])))
-          : el('p', { class: 'muted', text: 'No letters yet.' })
-      ]);
-    }));
-    if (!issues.length) $('#issue-list').replaceChildren(el('p', { class: 'muted', text: 'No issues yet. Create issue 001 below.' }));
+    const [issues, cast] = await Promise.all([api('adminissues'), loadCastData()]);
+    state.issues = issues.issues; state.letters = issues.letters;
+    if (state.issueId === null && state.issues.length) state.issueId = state.issues[0].issue_id;
+    if (state.issueId && !state.issues.some((i) => i.issue_id === state.issueId)) state.issueId = state.issues[0] ? state.issues[0].issue_id : null;
+    renderIssues();
+  }
+  async function loadCastData() {
+    const [c, l] = await Promise.all([api('admincharacters'), api('adminlocations')]);
+    state.characters = c.characters; state.locations = l.locations;
   }
 
-  $('#issue-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    guard(async () => {
-      await api('adminissuesave', { issue: formData(event.target) });
-      event.target.reset();
-      $('#issue-form-title').textContent = 'New issue';
-      flash('Issue saved.');
-      await loadIssues();
-    });
-  });
-  $('#issue-form').addEventListener('reset', () => { $('#issue-form-title').textContent = 'New issue'; });
+  function renderIssues() {
+    const list = $('#issue-list');
+    list.replaceChildren(...(state.issues.length ? state.issues.map((issue) => {
+      const n = state.letters.filter((l) => l.issue_id === issue.issue_id).length;
+      return el('button', { type: 'button', role: 'listitem', class: 'issue-pick', 'aria-current': issue.issue_id === state.issueId ? 'true' : null, onclick: () => { state.issueId = issue.issue_id; state.letterEdit = null; renderIssues(); } }, [
+        el('strong', { text: issue.issue_number + ' · ' + issue.title }),
+        el('small', {}, [seal(issue.status), n + (n === 1 ? ' letter' : ' letters')])
+      ]);
+    }) : [empty('No issues yet', 'Create issue 001 to begin.')]));
 
-  $('#letter-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    guard(async () => {
-      await api('adminlettersave', { letter: formData(event.target) });
-      event.target.reset();
-      $('#letter-form-title').textContent = 'New letter';
-      flash('Letter saved.');
-      await loadIssues();
-    });
-  });
-  $('#letter-form').addEventListener('reset', () => { $('#letter-form-title').textContent = 'New letter'; });
+    const detail = $('#issue-detail');
+    const issue = state.issues.find((i) => i.issue_id === state.issueId);
+    if (state.issueId === '' || !issue) {
+      detail.replaceChildren(issueForm(null));
+      return;
+    }
+    detail.replaceChildren(issuePanel(issue), lettersPanel(issue));
+    if (state.letterEdit) detail.appendChild(letterEditor(issue));
+  }
 
-  /* ---------- subscribers ---------- */
+  function issueForm(issue) {
+    const form = el('form', { class: 'form', novalidate: true }, [
+      el('input', { type: 'hidden', name: 'issue_id', value: issue ? issue.issue_id : '' }),
+      field('Issue number', input('issue_number', issue && issue.issue_number, { placeholder: '001', required: true, class: 'ui-input' })),
+      field('Title', input('title', issue && issue.title, { required: true })),
+      field('Release date', input('release_date', issue && issue.release_date, { type: 'date' })),
+      field('Status', select('status', [['DRAFT', 'Draft'], ['PUBLISHED', 'Published'], ['ARCHIVED', 'Archived']], issue ? issue.status : 'DRAFT')),
+      field('Description', el('textarea', { class: 'ui-textarea', name: 'description', rows: 3, text: issue ? issue.description || '' : '' }), true),
+      field('Price shown to readers', input('price', issue && issue.price)),
+      field('Shop link', input('shop_url', issue && issue.shop_url, { type: 'url' })),
+      field('Button label', input('cta_label', issue && issue.cta_label)),
+      field('Hero image path', input('hero_image', issue && issue.hero_image, { placeholder: '/assets/…' })),
+      el('div', { class: 'form-actions' }, [
+        el('button', { type: 'submit', class: 'ui-btn is-primary', text: issue ? 'Save issue' : 'Create issue' }),
+        issue ? null : (state.issues.length ? el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Cancel', onclick: () => { state.issueId = state.issues[0].issue_id; renderIssues(); } }) : null)
+      ])
+    ]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = formData(form);
+      if (!data.issue_number.trim() || !data.title.trim()) { flash('An issue needs a number and a title.', true); return; }
+      guard(async () => {
+        const result = await api('adminissuesave', { issue: data });
+        state.issueId = result.issue.issue_id;
+        flash('Issue saved.');
+        await loadIssues();
+      }, event.submitter);
+    });
+    return issue ? form : el('div', { class: 'panel' }, [el('h3', { text: 'New issue' }), form]);
+  }
+
+  function issuePanel(issue) {
+    const wrap = el('div', { class: 'panel' });
+    const head = el('div', { class: 'panel-head' }, [
+      el('div', {}, [el('h3', { text: 'Issue ' + issue.issue_number + ' · ' + issue.title }), el('p', { class: 'ui-muted', style: 'margin:4px 0 0', text: (issue.release_date ? 'Releases ' + issue.release_date : 'No release date') + (issue.description ? ' — ' + issue.description : '') })]),
+      el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, [
+        seal(issue.status),
+        el('button', { type: 'button', class: 'ui-btn is-small', text: 'Edit details', onclick: () => { wrap.replaceChildren(el('h3', { text: 'Edit issue ' + issue.issue_number }), issueForm(issue)); } }),
+        el('button', { type: 'button', class: 'ui-btn is-small is-danger', text: 'Delete', onclick: async () => {
+          if (!(await confirmDialog('Delete issue ' + issue.issue_number + '?', 'Its draft letters are deleted with it. This cannot be undone. An issue that has already gone to readers cannot be deleted; archive it instead.', 'Delete issue', true))) return;
+          guard(async () => { await api('adminissuedelete', { issueId: issue.issue_id }); state.issueId = null; flash('Issue deleted.'); await loadIssues(); });
+        } })
+      ])
+    ]);
+    wrap.appendChild(head);
+    return wrap;
+  }
+
+  function lettersPanel(issue) {
+    const own = state.letters.filter((l) => l.issue_id === issue.issue_id);
+    const name = (id, list, key) => { const f = list.find((x) => x[key] === id); return f ? f.name : '—'; };
+    const rows = own.map((letter) => [
+      el('strong', { text: letter.title }),
+      name(letter.character_id, state.characters, 'character_id'),
+      name(letter.location_id, state.locations, 'location_id'),
+      (letter.type || 'LETTER').toLowerCase(),
+      seal(letter.status),
+      actions(
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Edit', onclick: () => { state.letterEdit = letter; state.preview = false; renderIssues(); $('#letter-editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet is-danger', text: 'Delete', onclick: async () => {
+          if (!(await confirmDialog('Delete “' + letter.title + '”?', 'A letter that has already reached a reader cannot be deleted. Set it to Draft instead.', 'Delete letter', true))) return;
+          guard(async () => { await api('adminletterdelete', { letterId: letter.letter_id }); if (state.letterEdit && state.letterEdit.letter_id === letter.letter_id) state.letterEdit = null; flash('Letter deleted.'); await loadIssues(); });
+        } })
+      )
+    ]);
+    return el('div', { class: 'panel' }, [
+      el('div', { class: 'panel-head' }, [el('h3', { text: 'Letters' }), el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'New letter', onclick: () => { state.letterEdit = {}; state.preview = false; renderIssues(); $('#letter-editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); } })]),
+      table(['Title', 'From', 'Place', 'Type', 'Status', ''], rows, 'This issue has no letters yet. Write the first one.')
+    ]);
+  }
+
+  function letterEditor(issue) {
+    const letter = state.letterEdit;
+    const isNew = !letter.letter_id;
+    const draft = { title: letter.title || '', body: letter.body || '', type: letter.type || 'LETTER', status: letter.status || 'DRAFT', character_id: letter.character_id || '', location_id: letter.location_id || '' };
+    const form = el('form', { class: 'form', novalidate: true, id: 'letter-editor' });
+    const sheet = el('div', { class: 'ui-sheet paper', id: 'letter-sheet' }, [form]);
+
+    function paint() {
+      const body = el('textarea', { class: 'ui-textarea', name: 'body', rows: 14, text: draft.body, placeholder: 'Dear Correspondent,' });
+      const count = el('span', { class: 'count', text: draft.body.length.toLocaleString() + ' characters' });
+      body.addEventListener('input', () => { draft.body = body.value; count.textContent = body.value.length.toLocaleString() + ' characters'; });
+      const titleInput = input('title', draft.title, { required: true });
+      titleInput.addEventListener('input', () => { draft.title = titleInput.value; });
+      const typeSel = select('type', [['LETTER', 'Letter'], ['POSTCARD', 'Postcard'], ['NOTICE', 'Notice'], ['TELEGRAM', 'Telegram']], draft.type);
+      const statusSel = select('status', [['DRAFT', 'Draft (not sent)'], ['PUBLISHED', 'Published (goes out in the run)']], draft.status);
+      const charSel = select('character_id', state.characters.filter((c) => c.status === 'ACTIVE' || c.character_id === draft.character_id).map((c) => [c.character_id, c.name + (c.role ? ' — ' + c.role : '')]), draft.character_id, 'No character');
+      const locSel = select('location_id', state.locations.filter((x) => x.status === 'ACTIVE' || x.location_id === draft.location_id).map((x) => [x.location_id, x.name]), draft.location_id, 'No place');
+      [typeSel, statusSel, charSel, locSel].forEach((s) => s.addEventListener('change', () => { draft[s.name] = s.value; }));
+
+      const toggle = el('div', { class: 'tabs-mini', role: 'group', 'aria-label': 'Write or preview' }, [
+        el('button', { type: 'button', 'aria-pressed': state.preview ? 'false' : 'true', text: 'Write', onclick: () => { state.preview = false; paint(); } }),
+        el('button', { type: 'button', 'aria-pressed': state.preview ? 'true' : 'false', text: 'Preview', onclick: () => { state.preview = true; paint(); } })
+      ]);
+      const head = el('div', { class: 'wide panel-head' }, [el('h3', { class: 'editor-title', text: (isNew ? 'New letter' : 'Edit letter') + ' · issue ' + issue.issue_number }), toggle]);
+
+      const kids = [head];
+      if (state.preview) {
+        const ch = state.characters.find((c) => c.character_id === draft.character_id);
+        const lo = state.locations.find((x) => x.location_id === draft.location_id);
+        const from = [ch ? [ch.name, ch.role].filter(Boolean).join(', ') : '', lo ? lo.name : ''].filter(Boolean);
+        kids.push(el('div', { class: 'wide preview' }, [
+          el('p', { class: 'ui-label', text: 'Issue ' + issue.issue_number + ' · ' + issue.title }),
+          el('h4', { text: draft.title || 'Untitled letter' }),
+          from.length ? el('p', { class: 'from', text: (ch ? 'From ' + from[0] : '') + (ch && lo ? ' · ' : '') + (lo ? lo.name : '') }) : null,
+          el('hr', { class: 'ui-rule is-ornate' }),
+          el('div', { class: 'body', text: draft.body || '(This letter has no text yet.)' })
+        ]));
+        kids.push(el('p', { class: 'ui-hint wide', text: 'This is how readers see it in My Mail.' }));
+      } else {
+        kids.push(field('Title', titleInput, true), field('Type', typeSel), field('Status', statusSel), field('Written by', charSel), field('Written from', locSel),
+          el('div', { class: 'ui-field wide' }, [el('span', { text: 'Letter text' }), body, count]));
+      }
+      kids.push(el('div', { class: 'form-actions' }, [
+        el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save letter' }),
+        el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Close', onclick: () => { state.letterEdit = null; renderIssues(); } })
+      ]));
+      form.replaceChildren(...kids);
+    }
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!draft.title.trim()) { state.preview = false; paint(); flash('A letter needs a title.', true); return; }
+      guard(async () => {
+        const saved = await api('adminlettersave', { letter: Object.assign({}, draft, { letter_id: letter.letter_id || '', issue_id: issue.issue_id }) });
+        state.letterEdit = null;
+        flash(draft.status === 'PUBLISHED' ? 'Letter saved and published.' : 'Letter saved as a draft.');
+        await loadIssues();
+      }, event.submitter);
+    });
+    paint();
+    return sheet;
+  }
+  $('#new-issue').addEventListener('click', () => { state.issueId = ''; state.letterEdit = null; renderIssues(); });
+
+  /* ---------- characters & places ---------- */
+  async function loadCast() { await loadCastData(); renderCast(); }
+
+  function castSection(host, kind) {
+    const isChar = kind === 'character';
+    const list = isChar ? state.characters : state.locations;
+    const idKey = isChar ? 'character_id' : 'location_id';
+    const second = isChar ? 'role' : 'type';
+    let editing = null;
+    function paint() {
+      const form = el('form', { class: 'form', novalidate: true }, [
+        el('input', { type: 'hidden', name: idKey, value: editing ? editing[idKey] : '' }),
+        field('Name', input('name', editing && editing.name, { required: true })),
+        field(isChar ? 'Role' : 'Kind of place', input(second, editing && editing[second], { placeholder: isChar ? 'Keeper of tides' : 'Harbour, village, station…' })),
+        field('Description', el('textarea', { class: 'ui-textarea', name: 'description', rows: 3, text: editing ? editing.description || '' : '' }), true),
+        field('Status', select('status', [['ACTIVE', 'Active'], ['INACTIVE', 'Inactive']], editing ? editing.status : 'ACTIVE')),
+        el('div', { class: 'form-actions' }, [
+          el('button', { type: 'submit', class: 'ui-btn is-primary is-small', text: editing ? 'Save' : (isChar ? 'Add character' : 'Add place') }),
+          editing ? el('button', { type: 'button', class: 'ui-btn is-quiet is-small', text: 'Cancel', onclick: () => { editing = null; paint(); } }) : null
+        ])
+      ]);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = formData(form);
+        if (!data.name.trim()) { flash('A name is needed.', true); return; }
+        guard(async () => {
+          await api(isChar ? 'admincharactersave' : 'adminlocationsave', { [kind]: data });
+          editing = null; flash('Saved.'); await loadCastData(); renderCast();
+        }, event.submitter);
+      });
+      const rows = list.map((x) => [
+        el('strong', { text: x.name }), x[second] || '—', seal(x.status), String(x.letters || 0),
+        actions(
+          el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Edit', onclick: () => { editing = x; paint(); } }),
+          el('button', { type: 'button', class: 'ui-btn is-small is-quiet is-danger', text: 'Delete', onclick: async () => {
+            if (!(await confirmDialog('Delete ' + x.name + '?', 'If letters use it, set it to Inactive instead.', 'Delete', true))) return;
+            guard(async () => { await api(isChar ? 'admincharacterdelete' : 'adminlocationdelete', { [isChar ? 'characterId' : 'locationId']: x[idKey] }); flash('Deleted.'); await loadCastData(); renderCast(); });
+          } })
+        )
+      ]);
+      host.replaceChildren(el('div', { class: 'panel' }, [el('h3', { text: isChar ? 'Characters' : 'Places' }), form]), el('div', { style: 'margin-top:16px' }, [table(['Name', isChar ? 'Role' : 'Kind', 'Status', 'Letters', ''], rows, isChar ? 'No characters yet.' : 'No places yet.')]));
+    }
+    paint();
+  }
+  function renderCast() { castSection($('#cast-characters'), 'character'); castSection($('#cast-locations'), 'location'); }
+
+  /* ---------- notices ---------- */
+  let notices = [];
+  async function loadNotices() { notices = (await api('adminnotices')).notices; renderNotices(); }
+  function renderNotices(editing) {
+    $('#notice-editor').replaceChildren(...(editing ? [noticeForm(editing)] : []));
+    $('#notice-list').replaceChildren(table(['Title', 'Category', 'Status', 'Expires', 'Posted', ''], notices.map((n) => [
+      el('strong', { text: n.title }), n.category || '—', seal(n.status), short(n.expires_at), short(n.published_at),
+      actions(
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Edit', onclick: () => { renderNotices(n); $('#notice-editor').scrollIntoView({ behavior: 'smooth' }); } }),
+        el('button', { type: 'button', class: 'ui-btn is-small is-quiet is-danger', text: 'Delete', onclick: async () => {
+          if (!(await confirmDialog('Delete this notice?', '“' + n.title + '” is taken off the board for good. To keep a record, set it to Archived instead.', 'Delete notice', true))) return;
+          guard(async () => { notices = (await api('adminnoticedelete', { noticeId: n.notice_id })).notices; flash('Notice deleted.'); renderNotices(); });
+        } })
+      )
+    ]), 'Nothing is pinned to the board.'));
+  }
+  function noticeForm(n) {
+    const form = el('form', { class: 'form panel', novalidate: true }, [
+      el('input', { type: 'hidden', name: 'notice_id', value: n.notice_id || '' }),
+      el('h3', { class: 'wide', text: n.notice_id ? 'Edit notice' : 'New notice' }),
+      field('Title', input('title', n.title, { required: true })),
+      field('Category', input('category', n.category, { placeholder: 'Opening times, warning…' })),
+      field('Expires', input('expires_at', short(n.expires_at) === '—' ? '' : short(n.expires_at), { type: 'date' })),
+      field('Status', select('status', [['ACTIVE', 'Active (on the board)'], ['ARCHIVED', 'Archived (hidden)']], n.status || 'ACTIVE')),
+      field('Text', el('textarea', { class: 'ui-textarea', name: 'content', rows: 4, text: n.content || '' }), true),
+      el('div', { class: 'form-actions' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Pin notice' }), el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Cancel', onclick: () => renderNotices() })])
+    ]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = formData(form);
+      if (!data.title.trim()) { flash('A notice needs a title.', true); return; }
+      guard(async () => { await api('adminnoticesave', { notice: data }); flash('Notice saved.'); await loadNotices(); }, event.submitter);
+    });
+    return form;
+  }
+  $('#new-notice').addEventListener('click', () => { renderNotices({}); $('#notice-editor').scrollIntoView({ behavior: 'smooth' }); });
+
+  /* ---------- correspondents ---------- */
+  async function loadUsers() {
+    const { users } = await api('adminusers', { search: $('#user-search').value });
+    $('#user-list').replaceChildren(table(['Name', 'Username', 'Email', 'Subscription', 'Joined', 'Last seen'], users.map((u) => [
+      el('strong', { text: u.name }), '@' + u.username, u.email || '—',
+      u.subscription_status ? el('span', {}, [seal(u.subscription_status), ' ' + (u.subscription_delivery || '').toLowerCase()]) : 'None', short(u.joined_at), short(u.last_login)
+    ]), 'No correspondent matches.'));
+  }
+  let searchTimer;
+  $('#user-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => guard(loadUsers), 250); });
+
+  /* ---------- subscriptions ---------- */
   async function loadSubscribers() {
     const { subscriptions } = await api('adminsubscriptions');
-    $('#subscriber-list').replaceChildren(table(
-      ['Correspondent', 'Email', 'Delivery', 'City', 'Status', 'Since', ''],
-      subscriptions.map((s) => {
-        const select = el('select', {}, ['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].map((v) =>
-          el('option', { value: v, selected: v === s.status ? 'selected' : null, text: v })));
-        select.addEventListener('change', () => guard(async () => {
-          await api('adminsubscriptionstatus', { subscriptionId: s.subscription_id, status: select.value });
-          flash(s.name + ' is now ' + select.value + '.');
-          await loadSubscribers();
-        }));
-        return [s.name + ' (' + s.correspondent_id + ')', s.email || '—', s.delivery, s.city || '—', select, short(s.started_at || s.created_at), ''];
-      })
-    ));
+    const pending = subscriptions.filter((s) => s.status === 'PENDING').length;
+    const badge = $('#nav-pending'); badge.textContent = pending; badge.hidden = !pending;
+    $('#subscriber-list').replaceChildren(table(['Correspondent', 'Email', 'Delivery', 'City', 'Status', 'Since'], subscriptions.map((s) => {
+      const sel = el('select', { class: 'ui-select', 'aria-label': 'Status of ' + s.name }, options(['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].map((v) => [v, v.charAt(0) + v.slice(1).toLowerCase()]), s.status));
+      sel.addEventListener('change', () => guard(async () => { await api('adminsubscriptionstatus', { subscriptionId: s.subscription_id, status: sel.value }); flash(s.name + ' is now ' + sel.value.toLowerCase() + '.'); await loadSubscribers(); }));
+      return [el('span', {}, [el('strong', { text: s.name }), ' ', el('span', { class: 'ui-muted', text: s.correspondent_id })]), s.email || '—', s.delivery.toLowerCase(), s.city || '—', sel, short(s.started_at || s.created_at)];
+    }), 'No one has subscribed yet.'));
   }
 
   /* ---------- monthly run ---------- */
-  $('#prepare-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const issueId = $('#prepare-issue').value;
-    const issue = issues.find((i) => i.issue_id === issueId);
-    if (!issue || !confirm('Prepare issue ' + issue.issue_number + ' for every active subscriber? Nothing is emailed in this step.')) return;
-    guard(async () => {
-      const { summary } = await api('adminprepareissue', { issueId });
-      $('#prepare-result').textContent =
-        `Done for ${summary.subscribers} active subscriber(s): letters in My Mail, ${summary.dispatches} paper dispatch(es), ` +
-        `${summary.emailsQueued} email(s) queued. Missing address: ${summary.missingAddress}. Missing email: ${summary.missingEmail}. ` +
-        'Running it again skips what is already there.';
-      await loadOutbox();
-    });
-  });
-
-  $('#send-queued').addEventListener('click', () => {
-    if (!confirm('Send the queued emails now? This emails real subscribers.')) return;
-    guard(async () => {
-      const result = await api('adminsendqueued', { limit: 25 });
-      flash(`Sent ${result.sent}, failed ${result.failed}. Press again for the next batch.`);
-      await loadOutbox();
-    });
-  });
-
-  async function loadOutbox() {
-    const { outbox, emailReady } = await api('adminoutbox');
-    $('#send-queued').disabled = !emailReady;
-    $('#send-queued').title = emailReady ? '' : 'Email sending is off (see README).';
-    $('#outbox-list').replaceChildren(table(
-      ['To', 'Subject', 'Status', 'Queued', 'Sent'],
-      outbox.map((o) => [o.to_email, o.subject, o.status + (o.error ? ' · ' + o.error : ''), short(o.created_at), short(o.sent_at)])
-    ));
+  async function loadMonthly() {
+    const [issues, overview] = await Promise.all([api('adminissues'), api('adminoverview')]);
+    state.issues = issues.issues; state.letters = issues.letters; state.counts = overview.counts; state.emailReady = overview.emailReady;
+    const sel = $('#prepare-issue');
+    const keep = sel.value;
+    sel.replaceChildren(...options(state.issues.map((i) => [i.issue_id, i.issue_number + ' · ' + i.title + ' (' + i.status.toLowerCase() + ')']), keep, state.issues.length ? null : 'No issues yet'));
+    sel.onchange = paintReadiness;
+    paintReadiness();
+    $('#send-queued').disabled = !overview.emailReady;
+    $('#send-note').textContent = overview.emailReady ? 'Sends queued emails in batches of 25. Press again for the next batch.' : 'Email sending is OFF, so this step is disabled. Set up an email service first (README → Email sending). Preparing an issue still works.';
+    const { outbox } = await api('adminoutbox');
+    $('#outbox-list').replaceChildren(table(['To', 'Subject', 'Status', 'Queued', 'Sent'], outbox.map((o) => [o.to_email, o.subject, el('span', {}, [seal(o.status), o.error ? ' ' + o.error : '']), short(o.created_at), short(o.sent_at)]), 'The outbox is empty.'));
   }
+  function paintReadiness() {
+    const issue = state.issues.find((i) => i.issue_id === $('#prepare-issue').value);
+    const items = [];
+    if (!issue) items.push([true, 'Create an issue first.']);
+    else {
+      const published = state.letters.filter((l) => l.issue_id === issue.issue_id && l.status === 'PUBLISHED').length;
+      const drafts = state.letters.filter((l) => l.issue_id === issue.issue_id && l.status !== 'PUBLISHED').length;
+      items.push([published > 0, published + ' published letter' + (published === 1 ? '' : 's') + ' will go out.' + (drafts ? ' ' + drafts + ' draft' + (drafts === 1 ? ' is' : 's are') + ' held back.' : '')]);
+      items.push([issue.status === 'PUBLISHED', 'Issue status is ' + issue.status.toLowerCase() + '.' + (issue.status === 'PUBLISHED' ? '' : ' Set it to Published when it is ready.')]);
+    }
+    items.push([(state.counts || {}).activeSubscriptions > 0, ((state.counts || {}).activeSubscriptions || 0) + ' active subscriber' + (((state.counts || {}).activeSubscriptions) === 1 ? '' : 's') + ' will receive it.']);
+    $('#readiness').replaceChildren(...items.map(([ok, text]) => el('li', { class: ok ? '' : 'is-bad', text })));
+  }
+  $('#prepare-run').addEventListener('click', async (event) => {
+    const issue = state.issues.find((i) => i.issue_id === $('#prepare-issue').value);
+    if (!issue) { flash('Choose an issue first.', true); return; }
+    if (!(await confirmDialog('Prepare issue ' + issue.issue_number + '?', 'Letters go into every active subscriber’s My Mail and paper dispatches are prepared. Nothing is emailed in this step.', 'Prepare issue'))) return;
+    guard(async () => {
+      const { summary } = await api('adminprepareissue', { issueId: issue.issue_id });
+      $('#prepare-result').textContent = `Done for ${summary.subscribers} active subscriber(s): ${summary.mailItems} letter(s) in My Mail, ${summary.dispatches} paper dispatch(es), ${summary.emailsQueued} email(s) queued. Missing address: ${summary.missingAddress}. Missing email: ${summary.missingEmail}.`;
+      flash('Issue prepared.');
+      await loadMonthly();
+    }, event.currentTarget);
+  });
+  $('#send-queued').addEventListener('click', async (event) => {
+    if (!(await confirmDialog('Send the queued emails?', 'This emails real subscribers, up to 25 at a time.', 'Send now'))) return;
+    guard(async () => { const r = await api('adminsendqueued', { limit: 25 }); flash(`Sent ${r.sent}, failed ${r.failed}. Press again for the next batch.`); await loadMonthly(); }, event.currentTarget);
+  });
 
-  /* ---------- dispatch ---------- */
+  /* ---------- paper dispatch ---------- */
+  let dispatchFilter = 'ALL';
   async function loadDispatches() {
     const { dispatches } = await api('admindispatches');
-    $('#dispatch-list').replaceChildren(table(
-      ['Issue', 'Envelope', 'Status', 'Tracking', ''],
-      dispatches.map((d) => {
-        const status = el('select', {}, ['PREPARING', 'PACKED', 'DISPATCHED', 'IN_TRANSIT', 'DELIVERED'].map((v) =>
-          el('option', { value: v, selected: v === d.status ? 'selected' : null, text: v.replace('_', ' ') })));
-        const tracking = el('input', { value: d.tracking_code || '', placeholder: 'Tracking code', size: '12' });
-        const save = el('button', { class: 'quiet', text: 'Save', onclick: () => guard(async () => {
-          await api('admindispatchupdate', { dispatch: { dispatch_id: d.dispatch_id, status: status.value, tracking_code: tracking.value } });
-          flash('Dispatch updated.');
-          await loadDispatches();
-        }) });
-        const envelope = [d.postal_name, d.address, [d.city, d.province, d.postal_code].filter(Boolean).join(' '), d.country].filter(Boolean).join('\n');
-        return [d.issue_number || '—', el('pre', { class: 'envelope', text: envelope }), status, tracking, save];
-      })
-    ));
+    const statuses = ['ALL', 'PREPARING', 'PACKED', 'DISPATCHED', 'IN_TRANSIT', 'DELIVERED'];
+    $('#dispatch-filter').replaceChildren(...statuses.map((s) => {
+      const n = s === 'ALL' ? dispatches.length : dispatches.filter((d) => d.status === s).length;
+      return el('button', { type: 'button', class: 'chip', 'aria-pressed': dispatchFilter === s ? 'true' : 'false', text: s.replace('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()) + ' · ' + n, onclick: () => { dispatchFilter = s; loadDispatches().catch((e) => flash(e.message, true)); } });
+    }));
+    const shown = dispatches.filter((d) => dispatchFilter === 'ALL' || d.status === dispatchFilter);
+    $('#dispatch-list').replaceChildren(...(shown.length ? shown.map((d) => {
+      const status = select('status', statuses.slice(1).map((v) => [v, v.replace('_', ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase())]), d.status);
+      const tracking = input('tracking_code', d.tracking_code, { placeholder: 'Tracking code', 'aria-label': 'Tracking code' });
+      const save = el('button', { type: 'button', class: 'ui-btn is-small', text: 'Save', onclick: (e) => guard(async () => { await api('admindispatchupdate', { dispatch: { dispatch_id: d.dispatch_id, status: status.value, tracking_code: tracking.value } }); flash('Dispatch updated.'); await loadDispatches(); }, e.currentTarget) });
+      const envelope = [d.postal_name, d.address, [d.city, d.province, d.postal_code].filter(Boolean).join(' '), d.country].filter(Boolean).join('\n') || '(No address on file)';
+      return el('article', { class: 'parcel' }, [
+        el('div', { class: 'parcel-top' }, [el('strong', { text: 'Issue ' + (d.issue_number || '—') }), seal(d.status)]),
+        el('pre', { class: 'envelope', text: envelope }),
+        el('div', { class: 'parcel-fields' }, [status, tracking]),
+        el('div', {}, [save])
+      ]);
+    }) : [empty('No parcels here', dispatchFilter === 'ALL' ? 'Paper dispatches appear after you prepare an issue for subscribers who chose post.' : 'Nothing has this status.')]));
   }
-
-  /* ---------- notices ---------- */
-  $('#notice-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    guard(async () => {
-      await api('adminnoticesave', { notice: formData(event.target) });
-      event.target.reset();
-      flash('Notice published.');
-    });
-  });
 
   /* ---------- start ---------- */
   if (sessionStorage.getItem(TOKEN_KEY)) guard(unlock);

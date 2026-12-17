@@ -1,147 +1,173 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     NAREHATE POSTAL SERVICE — ADMIN DESK
-     Rio's own desk: subscribers, issues, letters, the monthly
-     run, the email outbox and paper dispatch.
-     Locked by the ADMIN_TOKEN secret set in Cloudflare.
+     NAREHATE POSTAL SERVICE — STAFF ROOM (the scriptorium)
+     Rio's own desk: issues and letters, characters and places,
+     notices, correspondents, the monthly run, the email outbox
+     and paper dispatch.
+     Locked by the ADMIN_TOKEN secret set in Cloudflare:
+     every staff action is checked on the server.
      ========================================================= -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#14100c">
   <title>Narehate — Staff Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+  <link rel="stylesheet" href="/ui.css">
   <link rel="stylesheet" href="./admin.css">
 </head>
-<body>
+<body class="ui on-dark">
+
   <header class="bar">
-    <div>
-      <div class="eyebrow">Narehate Postal Service · Staff only</div>
-      <h1>Staff Room</h1>
+    <div class="bar-id">
+      <h1 class="ui-title">Staff Room</h1>
+      <span class="ui-muted">Narehate Postal Service · staff only</span>
     </div>
     <div class="bar-actions">
-      <button type="button" id="lock" class="quiet" hidden>Lock desk</button>
+      <button type="button" id="menu-toggle" class="ui-btn is-small is-quiet menu-toggle" aria-expanded="false" aria-controls="side">Menu</button>
       <!-- <Start> STAFF ROOM BACK BUTTON (shown only when opened inside the lobby) -->
-      <button type="button" id="to-lobby" class="quiet" hidden>← Central Office</button>
+      <button type="button" id="to-lobby" class="ui-btn is-small" hidden>← Central Office</button>
       <!-- <Finish> STAFF ROOM BACK BUTTON -->
+      <button type="button" id="lock" class="ui-btn is-small is-quiet" hidden>Lock desk</button>
     </div>
   </header>
 
   <!-- UNLOCK -->
-  <section id="unlock" class="card narrow">
-    <h2>Unlock the desk</h2>
-    <p class="muted">Type the ADMIN_TOKEN you set in Cloudflare. It stays in this browser tab only.</p>
-    <form id="unlock-form" class="row">
-      <input id="token" type="password" placeholder="Admin token" autocomplete="off" required>
-      <button type="submit">Unlock</button>
+  <section id="unlock" class="unlock">
+    <form id="unlock-form" class="unlock-card ui-sheet ui" novalidate>
+      <h2 class="ui-title">Unlock the desk</h2>
+      <p class="ui-muted">Enter the staff token set in Cloudflare (<code>ADMIN_TOKEN</code>). It stays in this browser tab only.</p>
+      <label class="ui-field"><span>Staff token</span>
+        <input id="token" class="ui-input" type="password" autocomplete="off" required></label>
+      <p id="unlock-error" class="ui-error" role="alert" hidden></p>
+      <button type="submit" class="ui-btn is-primary">Unlock</button>
     </form>
-    <p id="unlock-error" class="error" hidden></p>
   </section>
 
-  <main id="desk" hidden>
-    <nav class="tabs" role="tablist">
-      <button data-tab="overview" class="is-active">Overview</button>
-      <button data-tab="issues">Issues & letters</button>
-      <button data-tab="subscribers">Subscribers</button>
-      <button data-tab="monthly">Monthly run</button>
-      <button data-tab="dispatch">Paper dispatch</button>
-      <button data-tab="notices">Notices</button>
+  <div id="desk" class="desk" hidden>
+    <nav id="side" class="side" aria-label="Staff Room sections">
+      <a href="#overview" data-tab="overview">Overview</a>
+      <p class="side-group">Content</p>
+      <a href="#issues" data-tab="issues">Issues &amp; letters</a>
+      <a href="#cast" data-tab="cast">Characters &amp; places</a>
+      <a href="#notices" data-tab="notices">Notices</a>
+      <p class="side-group">Readers</p>
+      <a href="#correspondents" data-tab="correspondents">Correspondents</a>
+      <a href="#subscribers" data-tab="subscribers">Subscriptions <span id="nav-pending" class="nav-count" hidden></span></a>
+      <p class="side-group">Delivery</p>
+      <a href="#monthly" data-tab="monthly">Monthly run</a>
+      <a href="#dispatch" data-tab="dispatch">Paper dispatch</a>
     </nav>
 
-    <p id="flash" class="flash" hidden></p>
+    <main class="main" id="main" tabindex="-1">
+      <p id="flash" class="flash" role="status" aria-live="polite" hidden></p>
 
-    <!-- OVERVIEW -->
-    <section data-panel="overview" class="card">
-      <h2>Overview</h2>
-      <div id="counts" class="grid"></div>
-      <p id="email-state" class="muted"></p>
-    </section>
+      <!-- OVERVIEW -->
+      <section data-panel="overview" aria-labelledby="h-overview">
+        <h2 id="h-overview" class="ui-title">Overview</h2>
+        <div id="attention" class="attention"></div>
+        <dl id="counts" class="counts"></dl>
+        <p id="email-state" class="ui-muted"></p>
+      </section>
 
-    <!-- ISSUES & LETTERS -->
-    <section data-panel="issues" class="card" hidden>
-      <h2>Issues</h2>
-      <p class="muted">One issue = one month's post. Only PUBLISHED letters go out.</p>
-      <div id="issue-list"></div>
-      <h3 id="issue-form-title">New issue</h3>
-      <form id="issue-form" class="form">
-        <input type="hidden" name="issue_id">
-        <label>Issue number <input name="issue_number" placeholder="001" required></label>
-        <label>Title <input name="title" required></label>
-        <label>Release date <input name="release_date" type="date"></label>
-        <label>Status
-          <select name="status"><option>DRAFT</option><option>PUBLISHED</option><option>ARCHIVED</option></select>
-        </label>
-        <label class="wide">Description <textarea name="description" rows="3"></textarea></label>
-        <label>Price (shown to readers) <input name="price"></label>
-        <label>Shop link <input name="shop_url" type="url"></label>
-        <label>Button label <input name="cta_label"></label>
-        <label>Hero image path <input name="hero_image" placeholder="/assets/..."></label>
-        <div class="wide row"><button type="submit">Save issue</button><button type="reset" class="quiet">Clear</button></div>
-      </form>
+      <!-- ISSUES & LETTERS -->
+      <section data-panel="issues" aria-labelledby="h-issues" hidden>
+        <div class="head">
+          <h2 id="h-issues" class="ui-title">Issues &amp; letters</h2>
+          <button type="button" id="new-issue" class="ui-btn is-primary is-small">New issue</button>
+        </div>
+        <p class="ui-muted">One issue is one month&rsquo;s post. Only PUBLISHED letters go out in the monthly run.</p>
+        <div class="split">
+          <div id="issue-list" class="issue-list" role="list" aria-label="Issues"></div>
+          <div id="issue-detail" class="issue-detail"></div>
+        </div>
+      </section>
 
-      <h3 id="letter-form-title">New letter</h3>
-      <form id="letter-form" class="form">
-        <input type="hidden" name="letter_id">
-        <label>Issue <select name="issue_id" required></select></label>
-        <label>Title <input name="title" required></label>
-        <label>Type
-          <select name="type"><option>LETTER</option><option>POSTCARD</option><option>NOTICE</option><option>TELEGRAM</option></select>
-        </label>
-        <label>Status <select name="status"><option>DRAFT</option><option>PUBLISHED</option></select></label>
-        <label>Character ID (optional) <input name="character_id"></label>
-        <label>Location ID (optional) <input name="location_id"></label>
-        <label class="wide">Letter text <textarea name="body" rows="12"></textarea></label>
-        <div class="wide row"><button type="submit">Save letter</button><button type="reset" class="quiet">Clear</button></div>
-      </form>
-    </section>
+      <!-- CHARACTERS & PLACES -->
+      <section data-panel="cast" aria-labelledby="h-cast" hidden>
+        <h2 id="h-cast" class="ui-title">Characters &amp; places</h2>
+        <p class="ui-muted">The people who write the letters and the places they write from. Pick them when you write a letter.</p>
+        <div class="two">
+          <div id="cast-characters"></div>
+          <div id="cast-locations"></div>
+        </div>
+      </section>
 
-    <!-- SUBSCRIBERS -->
-    <section data-panel="subscribers" class="card" hidden>
-      <h2>Subscribers</h2>
-      <p class="muted">New subscriptions start as PENDING. Only ACTIVE ones receive the monthly letter.</p>
-      <div id="subscriber-list"></div>
-    </section>
+      <!-- NOTICES -->
+      <section data-panel="notices" aria-labelledby="h-notices" hidden>
+        <div class="head">
+          <h2 id="h-notices" class="ui-title">Notices</h2>
+          <button type="button" id="new-notice" class="ui-btn is-primary is-small">New notice</button>
+        </div>
+        <p class="ui-muted">What readers see pinned on the Notice Board. Only ACTIVE notices that have not expired are shown.</p>
+        <div id="notice-editor"></div>
+        <div id="notice-list"></div>
+      </section>
 
-    <!-- MONTHLY RUN -->
-    <section data-panel="monthly" class="card" hidden>
-      <h2>Monthly run</h2>
-      <p class="muted">
-        Step 1 puts the issue's published letters into every active subscriber's My Mail,
-        prepares paper dispatches and queues the emails. It sends nothing.
-        Step 2 sends the queued emails, and only works once an email service is set up.
-      </p>
-      <form id="prepare-form" class="row">
-        <select name="issue_id" id="prepare-issue" required></select>
-        <button type="submit">Step 1 · Prepare this issue</button>
-      </form>
-      <p id="prepare-result" class="muted"></p>
-      <div class="row">
-        <button type="button" id="send-queued">Step 2 · Send queued emails</button>
+      <!-- CORRESPONDENTS -->
+      <section data-panel="correspondents" aria-labelledby="h-corr" hidden>
+        <h2 id="h-corr" class="ui-title">Correspondents</h2>
+        <label class="ui-field search"><span class="ui-sr">Search correspondents</span>
+          <input id="user-search" class="ui-input" type="search" placeholder="Search by name, username or email" autocomplete="off"></label>
+        <div id="user-list"></div>
+      </section>
+
+      <!-- SUBSCRIPTIONS -->
+      <section data-panel="subscribers" aria-labelledby="h-subs" hidden>
+        <h2 id="h-subs" class="ui-title">Subscriptions</h2>
+        <p class="ui-muted">New subscriptions start as PENDING. Only ACTIVE ones receive the monthly letter.</p>
+        <div id="subscriber-list"></div>
+      </section>
+
+      <!-- MONTHLY RUN -->
+      <section data-panel="monthly" aria-labelledby="h-monthly" hidden>
+        <h2 id="h-monthly" class="ui-title">Monthly run</h2>
+        <ol class="steps">
+          <li class="step">
+            <h3>1 · Choose and check the issue</h3>
+            <label class="ui-field"><span>Issue</span><select id="prepare-issue" class="ui-select"></select></label>
+            <ul id="readiness" class="readiness"></ul>
+          </li>
+          <li class="step">
+            <h3>2 · Prepare it</h3>
+            <p class="ui-muted">Puts the issue&rsquo;s published letters into every active subscriber&rsquo;s My Mail, prepares paper dispatches and queues the emails. It sends nothing, and running it again skips what is already there.</p>
+            <button type="button" id="prepare-run" class="ui-btn is-primary">Prepare this issue</button>
+            <p id="prepare-result" class="ui-muted" role="status"></p>
+          </li>
+          <li class="step">
+            <h3>3 · Send the emails</h3>
+            <p id="send-note" class="ui-muted">Sends queued emails in batches of 25. Only available once an email service is set up.</p>
+            <button type="button" id="send-queued" class="ui-btn">Send queued emails</button>
+          </li>
+        </ol>
+        <h3 class="sub">Email outbox</h3>
+        <div id="outbox-list"></div>
+      </section>
+
+      <!-- DISPATCH -->
+      <section data-panel="dispatch" aria-labelledby="h-dispatch" hidden>
+        <h2 id="h-dispatch" class="ui-title">Paper dispatch</h2>
+        <p class="ui-muted">Envelopes to print and post. Update the status as you go; readers follow it at the Teller.</p>
+        <div id="dispatch-filter" class="chips" role="group" aria-label="Filter by status"></div>
+        <div id="dispatch-list" class="parcels"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="confirm" class="confirm ui-sheet ui">
+    <form method="dialog">
+      <h3 id="confirm-title" class="ui-title"></h3>
+      <p id="confirm-text" class="ui-muted"></p>
+      <div class="confirm-actions">
+        <button type="submit" value="no" class="ui-btn is-quiet">Cancel</button>
+        <button type="submit" value="yes" id="confirm-ok" class="ui-btn is-primary">Confirm</button>
       </div>
-      <h3>Email outbox</h3>
-      <div id="outbox-list"></div>
-    </section>
-
-    <!-- DISPATCH -->
-    <section data-panel="dispatch" class="card" hidden>
-      <h2>Paper dispatch</h2>
-      <p class="muted">Envelopes to print and post. Update the status as you go; subscribers see it at the Teller.</p>
-      <div id="dispatch-list"></div>
-    </section>
-
-    <!-- NOTICES -->
-    <section data-panel="notices" class="card" hidden>
-      <h2>New notice</h2>
-      <form id="notice-form" class="form">
-        <label>Title <input name="title" required></label>
-        <label>Category <input name="category" placeholder="SCHEDULE, WARNING…"></label>
-        <label>Expires <input name="expires_at" type="date"></label>
-        <label>Status <select name="status"><option>ACTIVE</option><option>INACTIVE</option></select></label>
-        <label class="wide">Content <textarea name="content" rows="4"></textarea></label>
-        <div class="wide row"><button type="submit">Publish notice</button></div>
-      </form>
-    </section>
-  </main>
+    </form>
+  </dialog>
 
   <!-- <Start> STAFF ROOM INSIDE THE BUILDING
        When the lobby opens this page as the Staff Room, show a way back.

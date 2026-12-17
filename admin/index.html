@@ -39,12 +39,23 @@
   <!-- UNLOCK -->
   <section id="unlock" class="unlock">
     <form id="unlock-form" class="unlock-card ui-sheet ui" novalidate>
-      <h2 class="ui-title">Unlock the desk</h2>
-      <p class="ui-muted">Enter the staff token set in Cloudflare (<code>ADMIN_TOKEN</code>). It stays in this browser tab only.</p>
-      <label class="ui-field"><span>Staff token</span>
-        <input id="token" class="ui-input" type="password" autocomplete="off" required></label>
+      <h2 class="ui-title">Enter the Staff Room</h2>
+      <p class="ui-muted">Sign in with your reader account. Only staff accounts can open the desk.</p>
+      <label class="ui-field"><span>Username or email</span>
+        <input id="staff-user" class="ui-input" autocomplete="username" required></label>
+      <label class="ui-field"><span>Password</span>
+        <input id="staff-pass" class="ui-input" type="password" autocomplete="current-password" required></label>
       <p id="unlock-error" class="ui-error" role="alert" hidden></p>
-      <button type="submit" class="ui-btn is-primary">Unlock</button>
+      <button type="submit" class="ui-btn is-primary">Sign in</button>
+      <div id="claim-box" hidden>
+        <p class="ui-muted">Nobody is staff yet. As the first one in, you can make this account the Staff Room keeper. This works only once.</p>
+        <button type="button" id="claim-btn" class="ui-btn">Make this account staff</button>
+      </div>
+      <details class="token-fallback">
+        <summary>Use a staff token instead</summary>
+        <label class="ui-field"><span>Staff token</span>
+          <input id="token" class="ui-input" type="password" autocomplete="off"></label>
+      </details>
     </form>
   </section>
 

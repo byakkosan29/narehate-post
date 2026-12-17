@@ -19,13 +19,17 @@
   };
 
   /* ---------- helpers ---------- */
+  // The reader session the rest of the site already keeps (same origin).
+  function readerToken() {
+    try { const s = JSON.parse(localStorage.getItem('NAREHATE_SESSION') || 'null'); return (s && s.sessionToken) || ''; } catch (e) { return ''; }
+  }
   async function api(action, data) {
     let response;
     try {
       response = await fetch('/api', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Admin-Token': sessionStorage.getItem(TOKEN_KEY) || '' },
-        body: JSON.stringify(Object.assign({ action }, data || {}))
+        body: JSON.stringify(Object.assign({ action, sessionToken: readerToken() }, data || {}))
       });
     } catch (error) {
       throw new Error('The post office could not be reached.');
@@ -121,14 +125,38 @@
     $('#lock').hidden = false;
     show(location.hash.slice(1) || 'overview');
   }
+  function unlockError(message) { const box = $('#unlock-error'); box.textContent = message; box.hidden = false; }
+  async function afterSignIn() {
+    const st = await api('staffstatus');
+    if (st.isStaff) return unlock();
+    $('#claim-box').hidden = !st.canClaim;
+    unlockError(st.canClaim ? 'This account is not staff yet.' : 'This account is not staff. Ask the Staff Room keeper to add you.');
+  }
   $('#unlock-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    const value = $('#token').value.trim();
-    if (!value) { $('#unlock-error').textContent = 'Enter the staff token.'; $('#unlock-error').hidden = false; return; }
-    sessionStorage.setItem(TOKEN_KEY, value);
-    $('#token').value = '';
-    guard(unlock, event.submitter);
+    const token = $('#token').value.trim();
+    const identifier = $('#staff-user').value.trim();
+    const password = $('#staff-pass').value;
+    $('#unlock-error').hidden = true;
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      $('#token').value = '';
+      guard(unlock, event.submitter);
+      return;
+    }
+    if (!identifier || !password) { unlockError('Enter your username and password.'); return; }
+    guard(async () => {
+      const result = await api('credentiallogin', { identifier, password, sessionToken: '' });
+      localStorage.setItem('NAREHATE_SESSION', JSON.stringify({ sessionToken: result.sessionToken, expiresAt: result.expiresAt || null }));
+      $('#staff-pass').value = '';
+      await afterSignIn();
+    }, event.submitter);
   });
+  $('#claim-btn').addEventListener('click', () => guard(async () => {
+    await api('staffclaim');
+    $('#claim-box').hidden = true;
+    await unlock();
+  }, $('#claim-btn')));
   $('#lock').addEventListener('click', lock);
 
   /* ---------- navigation ---------- */
@@ -466,6 +494,7 @@
       el('div', { class: 'grid2' }, [
         field('Name', input('name', u.name)), field('Email', input('email', u.email, { type: 'email' })),
         field('Phone', input('phone', u.phone)), field('Account', select('status', [['ACTIVE', 'Active'], ['DISABLED', 'Disabled']], u.status)),
+        field('Staff Room access', select('is_staff', [['0', 'Reader only'], ['1', 'Staff (can open the Staff Room)']], String(Number(u.is_staff) === 1 ? 1 : 0))),
         field('Name on the envelope', input('postal_name', a.postal_name)), field('Street address', input('address', a.address)),
         field('City', input('city', a.city)), field('Province', input('province', a.province)),
         field('Postal code', input('postal_code', a.postal_code)), field('Country', input('country', a.country || 'Indonesia')),
@@ -483,7 +512,7 @@
       event.preventDefault();
       const d = formData(form);
       guard(async () => {
-        await api('adminusersave', { user: { correspondent_id: u.correspondent_id, name: d.name, email: d.email, phone: d.phone, notes: d.notes, status: d.status,
+        await api('adminusersave', { user: { correspondent_id: u.correspondent_id, name: d.name, email: d.email, phone: d.phone, notes: d.notes, status: d.status, is_staff: d.is_staff === '1',
           address: { postal_name: d.postal_name, address: d.address, city: d.city, province: d.province, postal_code: d.postal_code, country: d.country } } });
         flash('Correspondent saved.'); await loadUsers();
       }, event.submitter);
@@ -592,5 +621,5 @@
   }
 
   /* ---------- start ---------- */
-  if (sessionStorage.getItem(TOKEN_KEY)) guard(unlock);
+  if (sessionStorage.getItem(TOKEN_KEY) || readerToken()) guard(unlock);
 })();

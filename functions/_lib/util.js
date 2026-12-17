@@ -88,7 +88,8 @@ export async function getDb(env) {
     for (const sql of [
       'ALTER TABLE users ADD COLUMN notes TEXT',
       'ALTER TABLE subscriptions ADD COLUMN paid_claimed_at TEXT',
-      'ALTER TABLE subscriptions ADD COLUMN paid_until TEXT'
+      'ALTER TABLE subscriptions ADD COLUMN paid_until TEXT',
+      'ALTER TABLE users ADD COLUMN is_staff INTEGER NOT NULL DEFAULT 0'
     ]) {
       try { await env.DB.prepare(sql).run(); } catch (e) { /* column already there */ }
     }

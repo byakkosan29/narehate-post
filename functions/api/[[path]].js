@@ -83,7 +83,9 @@ const MEMBER = {
   profilesave: (env, user, p) => studio.saveMyProfile(env, user, p.profile || {}),
   passwordchange: (env, user, p) => studio.changeMyPassword(env, user, p),
   emailchange: (env, user, p) => studio.changeMyEmail(env, user, p),
-  paymentclaim: (env, user) => studio.claimPayment(env, user)
+  paymentclaim: (env, user) => studio.claimPayment(env, user),
+  staffstatus: (env, user) => studio.staffStatus(env, user),
+  staffclaim: (env, user) => studio.staffClaim(env, user)
   // <Finish> READER DETAILS + PAYMENTS
 };
 
@@ -125,14 +127,17 @@ const ADMIN = {
   // <Finish> CONTENT BACKEND
 };
 
-function checkAdmin(env, request, payload) {
-  const expected = env.ADMIN_TOKEN;
-  if (!expected || expected.length < 16) {
-    throw new ApiError('No staff token is set on this deployment. In Cloudflare, add ADMIN_TOKEN (16+ characters) under Variables and Secrets for Preview and Production separately, then redeploy.', 503);
-  }
+/* <Start> STAFF SIGN-IN: a staff reader account (or, optionally, the ADMIN_TOKEN secret) opens the desk */
+async function checkAdmin(env, request, payload) {
   const given = request.headers.get('X-Admin-Token') || payload.adminToken || '';
-  if (!safeEqual(given, expected)) throw new ApiError('That token does not match this deployment\'s ADMIN_TOKEN.', 401);
+  if (given && env.ADMIN_TOKEN && env.ADMIN_TOKEN.length >= 16 && safeEqual(given, env.ADMIN_TOKEN)) return;
+  const session = payload.sessionToken ? await validateSession(env, payload.sessionToken) : null;
+  if (session && session.success && await studio.isStaffUser(env, session.user.CORRESPONDENT_ID)) return;
+  throw new ApiError(session && session.success
+    ? 'This account is not staff.'
+    : 'Sign in with a staff account to enter the Staff Room.', 401);
 }
+/* <Finish> STAFF SIGN-IN */
 
 async function route(request, env, pathAction) {
   let payload = {};
@@ -154,7 +159,7 @@ async function route(request, env, pathAction) {
   if (AUTH[action]) return AUTH[action](env, payload);
   if (MEMBER[action]) return MEMBER[action](env, await requireUser(env, payload), payload);
   if (ADMIN[action]) {
-    checkAdmin(env, request, payload);
+    await checkAdmin(env, request, payload);
     return ADMIN[action](env, payload);
   }
   throw new ApiError('Unknown API action: ' + action, 404);

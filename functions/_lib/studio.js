@@ -219,7 +219,7 @@ export async function adminGetUser(env, correspondentId) {
   const db = await getDb(env);
   const id = str(correspondentId, 40);
   const user = await db.prepare(
-    'SELECT correspondent_id, name, username, email, phone, notes, status, joined_at, last_login FROM users WHERE correspondent_id = ?1'
+    'SELECT correspondent_id, name, username, email, phone, notes, status, is_staff, joined_at, last_login FROM users WHERE correspondent_id = ?1'
   ).bind(id).first();
   if (!user) throw new ApiError('Correspondent not found.', 404);
   const address = await db.prepare('SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1').bind(id).first();
@@ -243,6 +243,15 @@ export async function adminSaveUser(env, input = {}) {
   }
   await db.prepare('UPDATE users SET name=?1, email=?2, phone=?3, notes=?4, status=?5 WHERE correspondent_id=?6')
     .bind(name, email || null, str(input.phone, 40) || null, str(input.notes, 500) || null, status, id).run();
+  if (input.is_staff !== undefined) {
+    const want = input.is_staff === true || input.is_staff === 1 || input.is_staff === '1' ? 1 : 0;
+    // never leave the Staff Room with nobody inside
+    if (!want) {
+      const others = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_staff = 1 AND status = 'ACTIVE' AND correspondent_id != ?1").bind(id).first();
+      if (!Number(others && others.n)) throw new ApiError('At least one active staff account must remain.');
+    }
+    await db.prepare('UPDATE users SET is_staff = ?1 WHERE correspondent_id = ?2').bind(want, id).run();
+  }
   const a = input.address;
   if (a && (a.address || a.city || a.postal_name)) {
     const now = nowIso();
@@ -260,3 +269,28 @@ export async function adminSaveUser(env, input = {}) {
   }
   return adminGetUser(env, id);
 }
+
+/* <Start> STAFF ACCOUNTS: the Staff Room opens for readers flagged is_staff (no secret needed) */
+export async function isStaffUser(env, correspondentId) {
+  const db = await getDb(env);
+  const row = await db.prepare("SELECT is_staff FROM users WHERE correspondent_id = ?1 AND status = 'ACTIVE'").bind(str(correspondentId, 40)).first();
+  return !!(row && Number(row.is_staff) === 1);
+}
+async function staffExists(db) {
+  const row = await db.prepare('SELECT 1 AS x FROM users WHERE is_staff = 1 LIMIT 1').first();
+  return !!row;
+}
+export async function staffStatus(env, user) {
+  const db = await getDb(env);
+  const isStaff = await isStaffUser(env, user.CORRESPONDENT_ID);
+  return { success: true, isStaff, canClaim: !isStaff && !(await staffExists(db)) };
+}
+/* Only works while nobody is staff yet; one atomic statement, so two claims cannot both win. */
+export async function staffClaim(env, user) {
+  const db = await getDb(env);
+  const res = await db.prepare('UPDATE users SET is_staff = 1 WHERE correspondent_id = ?1 AND NOT EXISTS (SELECT 1 FROM users WHERE is_staff = 1)')
+    .bind(user.CORRESPONDENT_ID).run();
+  if (!res.meta || !res.meta.changes) throw new ApiError('The Staff Room already has staff. Ask them to add you.', 403);
+  return { success: true, isStaff: true, canClaim: false };
+}
+/* <Finish> STAFF ACCOUNTS */

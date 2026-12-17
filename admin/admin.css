@@ -198,3 +198,10 @@ td.actions { white-space: nowrap; text-align: right; }
 .panel::before, .step::before, .parcel::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(226, 196, 140, 0.14); border-radius: 6px; pointer-events: none; }
 .panel > *, .step > *, .parcel > * { position: relative; }
 /* <Finish> GLASS */
+
+/* <Start> STAFF SIGN-IN */
+.unlock-card #claim-box { margin-top: 14px; display: grid; gap: 8px; }
+.token-fallback { margin-top: 14px; font-size: .9rem; }
+.token-fallback summary { cursor: pointer; opacity: .75; }
+.token-fallback .ui-field { margin-top: 8px; }
+/* <Finish> STAFF SIGN-IN */

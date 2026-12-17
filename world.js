@@ -954,7 +954,7 @@
   }
 
   function paperNote(room, extra) {
-    return el('div', { class: 'room-note' }, [
+    return el('div', { class: 'room-note ui' }, [
       el('div', { class: 'eyebrow', text: room.dept }),
       el('h2', { text: room.title }),
       el('p', { text: room.desc })
@@ -1015,9 +1015,21 @@
       return;
     }
 
+    // <Start> OPENING SOON NOTE (Map Room, Archives, Museum)
+    const SOON = {
+      map: 'The cartographers are still inking the first routes. Charts will be pinned here as each issue goes out.',
+      archives: 'The archivists are cataloguing the old correspondence. Documents will be shelved here as they are cleared for reading.',
+      museum: 'The curators are labelling the first objects left in the post. The cases open with the first issue.'
+    };
     holder.appendChild(paperNote(room, [
-      el('p', { class: 'muted', text: 'Department under preparation. The room exists; its correspondence has not yet arrived.' })
+      el('span', { class: 'ui-seal is-pending', text: 'Opening soon' }),
+      el('p', { class: 'soon-line', text: SOON[key] || 'This department has not opened its doors yet.' }),
+      el('div', { class: 'soon-actions' }, [
+        el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Visit the Teller', onclick: () => switchRoom('teller') }),
+        el('button', { type: 'button', class: 'ui-btn is-small', text: 'Notice Board', onclick: () => switchRoom('notices') })
+      ])
     ]));
+    // <Finish> OPENING SOON NOTE
   }
 
   async function enterRoom(rawKey, opts) {

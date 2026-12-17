@@ -651,3 +651,16 @@ body.keyboard-open .sheet.is-paper .sheet-form { max-height: calc(var(--vvh, 100
 .lobby-brand strong { font-family: var(--ui-display); font-weight: 600; font-size: 22px; letter-spacing: 0.1em; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9); }
 .lobby-motto { font-family: var(--ui-text); font-size: 14px !important; color: rgba(246, 236, 216, 0.8) !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
 /* <Finish> LOBBY BRAND */
+
+/* <Start> ROOM NOTES — pinned notes keep their charm, with readable type */
+.room-note .eyebrow, .notice .eyebrow { font-family: var(--ui-text); font-variant-caps: all-small-caps; font-size: 15px; letter-spacing: 0.16em; font-weight: 700; text-transform: none; color: var(--ui-wax); }
+.room-note h2 { font-family: var(--ui-display); font-style: normal; font-weight: 600; font-size: 28px; letter-spacing: 0.07em; color: var(--ui-ink); text-wrap: balance; }
+.room-note p, .notice p { font-family: var(--ui-text); font-size: 19px; line-height: 1.5; color: var(--ui-ink); }
+.room-note .muted { color: var(--ui-ink-2); font-style: normal; font-size: 18px; }
+.room-note .soon-line { margin: 12px 0 16px; }
+.room-note .soon-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.notice h3 { font-family: var(--ui-display); font-style: normal; font-weight: 600; font-size: 18px; letter-spacing: 0.05em; color: var(--ui-ink); }
+.notice .date { font-family: var(--ui-text); font-size: 15px; letter-spacing: 0.06em; color: var(--ui-ink-2); }
+.notice p { font-size: 17px; }
+@media (max-width: 700px) { .room-note h2 { font-size: 24px; } .room-note p { font-size: 18px; } }
+/* <Finish> ROOM NOTES */

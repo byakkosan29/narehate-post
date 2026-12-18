@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * Careful: handles passwords (PBKDF2-SHA256, 100,000 rounds), Google sign-in and sessions (1 hour). Never log passwords, tokens or ids.
+ * Do not lower the hashing rounds. Google sign-in is optional (needs GOOGLE_CLIENT_ID).
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/_lib/auth.js

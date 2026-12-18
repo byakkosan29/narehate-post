@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * What: The admin desk logic. Calls /api with the X-Admin-Token header; the token lives only in sessionStorage for the open tab.
+ * Careful: never save the token anywhere else. All admin actions are listed in the ADMIN group of functions/api/[[path]].js.
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE — ADMIN DESK
    ========================================================= */

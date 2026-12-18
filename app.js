@@ -1,3 +1,11 @@
+/*
+ * FILE NOTE
+ * What: The main front end (about 4,900 lines, plain JavaScript): application state, API helper (calls /api), session handling (localStorage),
+ * Google sign-in, door and registration screens, the Central Office rooms. Sections are marked with Start and Finish comment lines.
+ * Used by: index.html and registration.html. Styles: style.css.
+ * Careful: it holds the sessionToken in the browser; never print it. Google sign-in start-up is optional (works without Google);
+ * this is the newest Narehate code; the older sibling repo narehate was synced from this file on 2026-12-19.
+ */
 
 
 /* =========================================================

@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * Careful: this is the code copy of migrations/0001_init.sql. Change both together, or new databases will differ from old ones.
+ * The API runs these statements on first use, so tables are created automatically.
+ */
 // Generated from migrations/0001_init.sql (python script in README). Keep both in sync.
 export const SCHEMA_STATEMENTS = [
   "CREATE TABLE IF NOT EXISTS config ( key TEXT PRIMARY KEY, value TEXT, description TEXT )",

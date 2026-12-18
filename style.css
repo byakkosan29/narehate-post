@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * What: Base styles for the whole site (door, registration, Central Office, rooms), about 5,300 lines. Sections marked with Start and Finish comments.
+ * Careful: check phone width after edits; the Teller room has its own CSS in rooms/teller/teller.css.
+ */
 
 
 /* =========================================================

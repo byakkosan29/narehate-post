@@ -1,3 +1,5 @@
+# FILE NOTE
+# What: Example config for local development only. Never commit a real wrangler.toml with a fake database_id; Cloudflare would use it instead of the dashboard settings and the deploy would fail.
 # Optional: copy to wrangler.toml only for local development (npx wrangler pages dev).
 # Do NOT commit a wrangler.toml with a fake database_id: Cloudflare Pages would use it
 # instead of the dashboard settings and the deploy would fail.

@@ -1,3 +1,9 @@
+/*
+ * FILE NOTE
+ * Careful: three groups of actions. PUBLIC (status, config, time, version, notices), MEMBER (need a sessionToken) and ADMIN (need the ADMIN_TOKEN secret,
+ * 16+ characters, sent as the X-Admin-Token header). A new action goes in exactly one group. Never put an admin action in the public group.
+ * Version note: /api/status also creates the tables on first run. This is the newest Narehate code; the older sibling repo narehate was synced from this file on 2026-12-19.
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/api/[[path]].js

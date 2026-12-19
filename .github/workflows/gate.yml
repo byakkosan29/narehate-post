@@ -1,0 +1,21 @@
+# Gate: blocks a merge when a secret is typed in code, a file does not parse, or line endings are mixed.
+# tools/factory/check.py is a plain script with no dependencies. See it for the rules.
+name: gate
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Gate (pull request)
+        if: github.event_name == 'pull_request'
+        run: python3 tools/factory/check.py . --base origin/${{ github.base_ref }}
+      - name: Gate (push)
+        if: github.event_name != 'pull_request'
+        run: python3 tools/factory/check.py .

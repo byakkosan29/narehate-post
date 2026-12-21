@@ -111,7 +111,10 @@
     subscribers: () => loadSubscribers(),
     monthly: () => loadIssues().then(loadOutbox),
     dispatch: () => loadDispatches(),
-    notices: () => Promise.resolve()
+    notices: () => loadNotices(),
+    shopee: () => loadShopee(),
+    town: () => loadTown(),
+    health: () => loadHealth()
   };
   document.querySelectorAll('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -126,7 +129,9 @@
     const { counts, emailReady } = await api('adminoverview');
     const labels = {
       correspondents: 'Correspondents', activeSubscriptions: 'Active subscriptions',
-      pendingSubscriptions: 'Waiting for you', issues: 'Issues', letters: 'Letters', queuedEmails: 'Emails queued'
+      pendingSubscriptions: 'Waiting for you', issues: 'Issues', letters: 'Letters', queuedEmails: 'Emails queued',
+      endingSoon: 'Ending in 14 days', noEndDate: 'Active, no end date', unmatchedShopee: 'Shopee orders to link',
+      errorsThisWeek: 'Errors this week'
     };
     $('#counts').replaceChildren(...Object.keys(labels).map((key) =>
       el('div', { class: 'stat' }, [el('div', { class: 'stat-number', text: String(counts[key]) }), el('div', { class: 'muted', text: labels[key] })])
@@ -200,16 +205,38 @@
   async function loadSubscribers() {
     const { subscriptions } = await api('adminsubscriptions');
     $('#subscriber-list').replaceChildren(table(
-      ['Correspondent', 'Email', 'Delivery', 'City', 'Status', 'Since', ''],
+      ['Correspondent', 'Email', 'Delivery', 'City', 'Status', 'Paid until', 'Add months', 'Password'],
       subscriptions.map((s) => {
-        const select = el('select', {}, ['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].map((v) =>
+        const select = el('select', { 'aria-label': 'Status for ' + s.name }, ['PENDING', 'ACTIVE', 'INACTIVE', 'EXPIRED', 'CANCELLED'].map((v) =>
           el('option', { value: v, selected: v === s.status ? 'selected' : null, text: v })));
         select.addEventListener('change', () => guard(async () => {
           await api('adminsubscriptionstatus', { subscriptionId: s.subscription_id, status: select.value });
           flash(s.name + ' is now ' + select.value + '.');
           await loadSubscribers();
         }));
-        return [s.name + ' (' + s.correspondent_id + ')', s.email || '—', s.delivery, s.city || '—', select, short(s.started_at || s.created_at), ''];
+        const months = el('select', { 'aria-label': 'Months for ' + s.name }, ['1', '3', '6', '12'].map((v) => el('option', { value: v, text: '+' + v })));
+        const add = el('button', { class: 'quiet', text: 'Add', onclick: () => guard(async () => {
+          if (!confirm('Add ' + months.value + ' month(s) for ' + s.name + '?')) return;
+          const r = await api('adminsubscriptionextend', { subscriptionId: s.subscription_id, months: Number(months.value) });
+          flash(s.name + ' is paid until ' + short(r.extended.renewal_at) + '.');
+          await loadSubscribers();
+        }) });
+        const paid = el('input', { type: 'date', value: s.renewal_at ? s.renewal_at.slice(0, 10) : '', 'aria-label': 'Paid until for ' + s.name });
+        paid.addEventListener('change', () => guard(async () => {
+          await api('adminsubscriptionpaiduntil', { subscriptionId: s.subscription_id, date: paid.value });
+          flash('Paid-until date saved for ' + s.name + '.');
+          await loadSubscribers();
+        }));
+        const reset = el('button', { class: 'link', text: 'reset link', onclick: () => guard(async () => {
+          const r = await api('adminresetlink', { correspondentId: s.correspondent_id });
+          const box = $('#reset-link-box');
+          box.replaceChildren(r.note + ' ', el('code', { text: r.link }));
+          box.className = 'flash';
+          box.hidden = false;
+        }) });
+        const email = s.email ? s.email + (s.email_verified_at ? ' ✓' : ' (not confirmed)') : '—';
+        return [s.name + ' (' + s.correspondent_id + ')' + (s.source ? ' · ' + s.source : ''), email, s.delivery, s.city || '—', select,
+          paid, el('span', { class: 'row' }, [months, add]), reset];
       })
     ));
   }
@@ -234,7 +261,7 @@
     if (!confirm('Send the queued emails now? This emails real subscribers.')) return;
     guard(async () => {
       const result = await api('adminsendqueued', { limit: 25 });
-      flash(`Sent ${result.sent}, failed ${result.failed}. Press again for the next batch.`);
+      flash(`Sent ${result.sent}, failed ${result.failed}, still waiting ${result.remaining}. Failed emails are tried again (3 tries in all).`);
       await loadOutbox();
     });
   });
@@ -244,8 +271,8 @@
     $('#send-queued').disabled = !emailReady;
     $('#send-queued').title = emailReady ? '' : 'Email sending is off (see README).';
     $('#outbox-list').replaceChildren(table(
-      ['To', 'Subject', 'Status', 'Queued', 'Sent'],
-      outbox.map((o) => [o.to_email, o.subject, o.status + (o.error ? ' · ' + o.error : ''), short(o.created_at), short(o.sent_at)])
+      ['To', 'Subject', 'Status', 'Tries', 'Queued', 'Sent'],
+      outbox.map((o) => [o.to_email, o.subject, o.status + (o.error ? ' · ' + o.error : ''), String(o.attempts || 0), short(o.created_at), short(o.sent_at)])
     ));
   }
 
@@ -270,14 +297,146 @@
   }
 
   /* ---------- notices ---------- */
+  async function loadNotices() {
+    const { notices } = await api('adminnotices');
+    $('#notice-list').replaceChildren(table(
+      ['Title', 'Category', 'Status', 'Published', 'Expires', ''],
+      notices.map((n) => [n.title, n.category || '—', n.status, short(n.published_at), short(n.expires_at),
+        el('button', { class: 'link', text: 'edit', onclick: () => {
+          fillForm($('#notice-form'), { ...n, expires_at: n.expires_at ? n.expires_at.slice(0, 10) : '' });
+          $('#notice-form-title').textContent = 'Edit notice';
+          $('#notice-form').scrollIntoView({ behavior: 'smooth' });
+        } })])
+    ));
+  }
+
   $('#notice-form').addEventListener('submit', (event) => {
     event.preventDefault();
     guard(async () => {
       await api('adminnoticesave', { notice: formData(event.target) });
       event.target.reset();
-      flash('Notice published.');
+      flash('Notice saved.');
+      await loadNotices();
     });
   });
+  $('#notice-form').addEventListener('reset', () => { $('#notice-form-title').textContent = 'New notice'; });
+
+  /* ---------- shopee ---------- */
+  async function loadShopee() {
+    const data = await api('adminshopeeorders');
+    $('#shopee-status').textContent = !data.keysSet
+      ? 'Not connected: add SHOPEE_PARTNER_ID, SHOPEE_PARTNER_KEY and SHOPEE_ENV in Cloudflare (README → Shopee). Linking by hand works without them.'
+      : data.shop
+        ? `Connected to shop ${data.shop.shop_id} (${data.environment}). Push URL for the Shopee console: ${data.pushUrl}`
+        : `Keys are set (${data.environment}). Press "Connect shop" and sign in as the shop owner. Push URL for the Shopee console: ${data.pushUrl}`;
+    $('#shopee-connect').disabled = !data.keysSet;
+    $('#shopee-sync').disabled = !data.shop;
+    $('#shopee-list').replaceChildren(table(
+      ['Order', 'Status', 'Months', 'Reader', 'Buyer note', 'Link', ''],
+      data.orders.map((o) => [
+        o.order_sn, o.order_status || '—', o.months ? String(o.months) : '—',
+        o.correspondent_id ? (o.name || '') + ' (' + o.correspondent_id + ')' : '—',
+        o.buyer_note || '—',
+        o.link_status + (o.note ? ' · ' + o.note : ''),
+        o.link_status === 'UNMATCHED'
+          ? el('span', { class: 'row' }, [
+              el('button', { class: 'link', text: 'link…', onclick: () => {
+                fillForm($('#shopee-link-form'), { order_sn: o.order_sn, months: String(o.months || 1), delivery: o.delivery || '' });
+                $('#shopee-link-form [name=identifier]').focus();
+              } }),
+              el('button', { class: 'link', text: 'ignore', onclick: () => guard(async () => {
+                if (!confirm('Ignore order ' + o.order_sn + '? It will not be linked.')) return;
+                await api('adminshopeeignore', { orderSn: o.order_sn });
+                await loadShopee();
+              }) })
+            ])
+          : ''
+      ])
+    ));
+  }
+
+  $('#shopee-link-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    guard(async () => {
+      const order = formData(event.target);
+      order.months = Number(order.months);
+      const { linked } = await api('adminshopeelink', { order });
+      event.target.reset();
+      flash(`Order ${linked.order_sn} linked to ${linked.name}. Paid until ${short(linked.paid_until)}.`);
+      await loadShopee();
+    });
+  });
+
+  $('#shopee-connect').addEventListener('click', () => guard(async () => {
+    const { link } = await api('adminshopeeauthlink');
+    window.open(link, '_blank', 'noopener');
+  }));
+
+  $('#shopee-sync').addEventListener('click', () => guard(async () => {
+    $('#shopee-sync').disabled = true;
+    try {
+      const r = await api('adminshopeesync', { days: 7 });
+      flash(`Checked ${r.checked} order(s): ${r.linked} linked, ${r.needYou} need you.`);
+    } finally {
+      $('#shopee-sync').disabled = false;
+    }
+    await loadShopee();
+  }));
+
+  /* ---------- town ---------- */
+  async function loadTown() {
+    const { characters, locations } = await api('admintown');
+    const editButton = (formId, titleId, title, record) => el('button', { class: 'link', text: 'edit', onclick: () => {
+      fillForm($(formId), record);
+      $(titleId).textContent = title;
+      $(formId).scrollIntoView({ behavior: 'smooth' });
+    } });
+    $('#town-list').replaceChildren(
+      el('h3', { text: 'Characters' }),
+      table(['ID', 'Name', 'Role', 'Status', ''], characters.map((c) => [c.character_id, c.name, c.role || '—', c.status,
+        editButton('#character-form', '#character-form-title', 'Edit character', c)])),
+      el('h3', { text: 'Places' }),
+      table(['ID', 'Name', 'Type', 'Status', ''], locations.map((l) => [l.location_id, l.name, l.type || '—', l.status,
+        editButton('#location-form', '#location-form-title', 'Edit place', l)]))
+    );
+  }
+
+  [['#character-form', 'admincharactersave', 'character', '#character-form-title', 'New character'],
+   ['#location-form', 'adminlocationsave', 'location', '#location-form-title', 'New place']].forEach(([formId, action, key, titleId, title]) => {
+    $(formId).addEventListener('submit', (event) => {
+      event.preventDefault();
+      guard(async () => {
+        await api(action, { [key]: formData(event.target) });
+        event.target.reset();
+        flash('Saved.');
+        await loadTown();
+      });
+    });
+    $(formId).addEventListener('reset', () => { $(titleId).textContent = title; });
+  });
+
+  /* ---------- health ---------- */
+  async function loadHealth() {
+    const { settings, errors, version } = await api('adminhealth');
+    $('#health-settings').replaceChildren(table(
+      ['Setting', 'State', 'What it is for'],
+      settings.map((s) => [s.name, s.ok ? 'ON' : 'not set', s.why]).concat([['Code version', version, '']])
+    ));
+    $('#error-list').replaceChildren(table(
+      ['When', 'Where', 'Message'],
+      errors.map((e) => [e.at.replace('T', ' ').slice(0, 16), e.action || '—', el('pre', { class: 'envelope', text: e.message })])
+    ));
+  }
+
+  $('#download-backup').addEventListener('click', () => guard(async () => {
+    const backup = await api('adminexport');
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const link = el('a', { href: URL.createObjectURL(blob), download: 'narehate-backup-' + backup.exportedAt.slice(0, 10) + '.json' });
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    flash('Backup downloaded. Keep the file private.');
+  }));
 
   /* ---------- start ---------- */
   if (sessionStorage.getItem(TOKEN_KEY)) guard(unlock);

@@ -1,9 +1,21 @@
 # FILE NOTE
-# What: Cloudflare Pages headers. All pages: no content sniffing, strict referrer. /admin/*: not indexed, never cached.
+# What: Cloudflare Pages headers. All pages: no content sniffing, strict referrer, HTTPS only (HSTS), no framing by other
+# sites, a Content-Security-Policy, and no camera/mic/location. /admin/*: not indexed, never cached.
+# Careful: the CSP allows Google sign-in (accounts.google.com/gsi). If you add a script, font or image from another site,
+# add that site to the CSP below or the browser will block it. 'unsafe-inline' is needed because index.html,
+# registration.html and the rooms use inline <script> and style="" blocks.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 /admin/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/account.html
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store

@@ -45,6 +45,9 @@
       <button data-tab="monthly">Monthly run</button>
       <button data-tab="dispatch">Paper dispatch</button>
       <button data-tab="notices">Notices</button>
+      <button data-tab="shopee">Shopee</button>
+      <button data-tab="town">Town</button>
+      <button data-tab="health">Health</button>
     </nav>
 
     <p id="flash" class="flash" hidden></p>
@@ -97,8 +100,13 @@
     <!-- SUBSCRIBERS -->
     <section data-panel="subscribers" class="card" hidden>
       <h2>Subscribers</h2>
-      <p class="muted">New subscriptions start as PENDING. Only ACTIVE ones receive the monthly letter.</p>
+      <p class="muted">
+        New subscriptions start as PENDING. Only ACTIVE ones receive the monthly letter.
+        "+ months" makes a subscription ACTIVE and moves its paid-until date (time still left is kept).
+        When the date passes it turns EXPIRED by itself. An ACTIVE row with no date never ends.
+      </p>
       <div id="subscriber-list"></div>
+      <p id="reset-link-box" class="flash" hidden></p>
     </section>
 
     <!-- MONTHLY RUN -->
@@ -130,15 +138,85 @@
 
     <!-- NOTICES -->
     <section data-panel="notices" class="card" hidden>
-      <h2>New notice</h2>
+      <h2>Notices on the board</h2>
+      <div id="notice-list"></div>
+      <h3 id="notice-form-title">New notice</h3>
       <form id="notice-form" class="form">
+        <input type="hidden" name="notice_id">
         <label>Title <input name="title" required></label>
         <label>Category <input name="category" placeholder="SCHEDULE, WARNING…"></label>
         <label>Expires <input name="expires_at" type="date"></label>
         <label>Status <select name="status"><option>ACTIVE</option><option>INACTIVE</option></select></label>
         <label class="wide">Content <textarea name="content" rows="4"></textarea></label>
-        <div class="wide row"><button type="submit">Publish notice</button></div>
+        <div class="wide row"><button type="submit">Publish notice</button><button type="reset" class="quiet">Clear</button></div>
       </form>
+    </section>
+
+    <!-- SHOPEE -->
+    <section data-panel="shopee" class="card" hidden>
+      <h2>Shopee orders</h2>
+      <p class="muted">
+        Each Shopee order number can be used once. Link it to a reader and the months are added to their subscription.
+        Product SKUs like NAREHATE-3M or NAREHATE-12M-POST tell the automatic sync how many months and which delivery.
+      </p>
+      <h3>Link an order by hand</h3>
+      <form id="shopee-link-form" class="form">
+        <label>Shopee order number <input name="order_sn" required placeholder="2412210ABCDEF"></label>
+        <label>Reader (email, username or NPS-C id) <input name="identifier" required></label>
+        <label>Months
+          <select name="months"><option>1</option><option>3</option><option>6</option><option>12</option></select>
+        </label>
+        <label>Delivery
+          <select name="delivery"><option value="">Keep as it is</option><option>EMAIL</option><option>POST</option><option>BOTH</option></select>
+        </label>
+        <div class="wide row"><button type="submit">Link order</button></div>
+      </form>
+      <h3>Automatic sync</h3>
+      <p id="shopee-status" class="muted"></p>
+      <div class="row">
+        <button type="button" id="shopee-connect" class="quiet">Connect shop</button>
+        <button type="button" id="shopee-sync">Sync orders now (last 7 days)</button>
+      </div>
+      <h3>Orders</h3>
+      <div id="shopee-list"></div>
+    </section>
+
+    <!-- TOWN -->
+    <section data-panel="town" class="card" hidden>
+      <h2>Town: people and places</h2>
+      <p class="muted">Characters show in the Postal Museum, places in the Map Room. Their IDs go in a letter's Character ID / Location ID.</p>
+      <div id="town-list"></div>
+      <h3 id="character-form-title">New character</h3>
+      <form id="character-form" class="form">
+        <input type="hidden" name="character_id">
+        <label>Name <input name="name" required></label>
+        <label>Role <input name="role" placeholder="Postmistress, Lighthouse keeper…"></label>
+        <label>Status <select name="status"><option>ACTIVE</option><option>INACTIVE</option></select></label>
+        <label class="wide">Description <textarea name="description" rows="3"></textarea></label>
+        <div class="wide row"><button type="submit">Save character</button><button type="reset" class="quiet">Clear</button></div>
+      </form>
+      <h3 id="location-form-title">New place</h3>
+      <form id="location-form" class="form">
+        <input type="hidden" name="location_id">
+        <label>Name <input name="name" required></label>
+        <label>Type <input name="type" placeholder="STREET, HOUSE, HILL…"></label>
+        <label>Status <select name="status"><option>ACTIVE</option><option>INACTIVE</option></select></label>
+        <label class="wide">Description <textarea name="description" rows="3"></textarea></label>
+        <div class="wide row"><button type="submit">Save place</button><button type="reset" class="quiet">Clear</button></div>
+      </form>
+    </section>
+
+    <!-- HEALTH -->
+    <section data-panel="health" class="card" hidden>
+      <h2>Health</h2>
+      <p class="muted">Which settings are on in Cloudflare, the last errors, and a full backup of the data.</p>
+      <div id="health-settings"></div>
+      <div class="row">
+        <button type="button" id="download-backup">Download backup (JSON)</button>
+      </div>
+      <p class="muted">The backup holds names, emails and addresses: keep it private. Passwords are not in it; after a restore, readers use "Forgot password?".</p>
+      <h3>Recent errors</h3>
+      <div id="error-list"></div>
     </section>
   </main>
 

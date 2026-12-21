@@ -2,6 +2,7 @@
  * FILE NOTE
  * Careful: handles passwords (PBKDF2-SHA256, 100,000 rounds), Google sign-in and sessions (1 hour). Never log passwords, tokens or ids.
  * Do not lower the hashing rounds. Google sign-in is optional (needs GOOGLE_CLIENT_ID).
+ * Password sign-in and sign-up are rate limited (ratelimit.js); the caller passes the hashed visitor IP as ipKey.
  */
 /* =========================================================
    NAREHATE POSTAL SERVICE
@@ -12,6 +13,7 @@
    ========================================================= */
 
 import { APP, ApiError, getDb, nowIso, str, randomHex, sha256Hex, toHex, safeEqual } from './util.js';
+import { checkLimit, clearAttempts, recordAttempt } from './ratelimit.js';
 
 /* ---------------------------------------------------------
    PASSWORDS
@@ -31,7 +33,7 @@ export async function hashPassword(password, saltHex) {
   return 'pbkdf2$' + PBKDF2_ROUNDS + '$' + toHex(bits);
 }
 
-async function verifyPassword(password, storedHash, saltHex) {
+export async function verifyPassword(password, storedHash, saltHex) {
   if (!password || !storedHash || !saltHex) return false;
   return safeEqual(await hashPassword(password, saltHex), storedHash);
 }
@@ -54,11 +56,13 @@ export function sanitizeUser(row) {
     OCCUPATION: row.occupation || '',
     STATUS: row.status || '',
     JOINED_AT: row.joined_at || '',
-    LAST_LOGIN: row.last_login || ''
+    LAST_LOGIN: row.last_login || '',
+    EMAIL_VERIFIED: !!row.email_verified_at,
+    HAS_PASSWORD: !!row.password_hash
   };
 }
 
-async function findUser(db, column, value) {
+export async function findUser(db, column, value) {
   const allowed = ['correspondent_id', 'google_sub', 'username', 'email', 'phone'];
   if (!allowed.includes(column) || !value) return null;
   return db.prepare(`SELECT * FROM users WHERE ${column} = ?1 COLLATE NOCASE LIMIT 1`).bind(value).first();
@@ -79,13 +83,14 @@ async function insertUser(db, record) {
     try {
       await db.prepare(
         `INSERT INTO users (correspondent_id, google_sub, name, username, email, phone, age, birth_date,
-           gender, hobbies, occupation, password_hash, password_salt, status, joined_at, last_login)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'ACTIVE', ?14, ?14)`
+           gender, hobbies, occupation, password_hash, password_salt, status, joined_at, last_login, email_verified_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'ACTIVE', ?14, ?14, ?15)`
       ).bind(
         record.correspondent_id, record.google_sub || null, record.name, record.username,
         record.email || null, record.phone || null, record.age ?? null, record.birth_date || null,
         record.gender || null, record.hobbies || null, record.occupation || null,
-        record.password_hash || null, record.password_salt || null, record.joined_at
+        record.password_hash || null, record.password_salt || null, record.joined_at,
+        record.email_verified_at || null
       ).run();
       record.status = 'ACTIVE';
       record.last_login = record.joined_at;
@@ -228,6 +233,7 @@ export async function registerWithGoogle(env, idToken, data = {}) {
     name,
     username,
     email: google.email,
+    email_verified_at: google.emailVerified && google.email ? nowIso() : null,
     phone: str(data.phone, 30),
     age: data.age ? Number(data.age) || null : null,
     gender: GENDERS.includes(gender) ? gender : null,
@@ -241,8 +247,9 @@ export async function registerWithGoogle(env, idToken, data = {}) {
 /* ---------------------------------------------------------
    USERNAME / EMAIL + PASSWORD
    --------------------------------------------------------- */
-export async function registerWithPassword(env, data = {}) {
+export async function registerWithPassword(env, data = {}, ipKey = 'unknown') {
   const db = await getDb(env);
+  await checkLimit(db, 'register_ip', ipKey);
   const name = str(data.name, 200);
   const username = str(data.username, 50).toLowerCase();
   const email = str(data.email, 200).toLowerCase();
@@ -284,6 +291,7 @@ export async function registerWithPassword(env, data = {}) {
   if (await findUser(db, 'username', username)) throw new ApiError('That username is already taken.');
   if (await findUser(db, 'email', email)) throw new ApiError('That email is already registered.');
 
+  await recordAttempt(db, 'register_ip', ipKey);
   const salt = randomHex(16);
   const record = await insertUser(db, {
     name, username, email, age, birth_date: dob, gender, hobbies, occupation,
@@ -294,11 +302,14 @@ export async function registerWithPassword(env, data = {}) {
   return { success: true, registered: true, authenticated: true, user: sanitizeUser(record) };
 }
 
-export async function loginWithPassword(env, identifier, password) {
+export async function loginWithPassword(env, identifier, password, ipKey = 'unknown') {
   const db = await getDb(env);
   const credential = str(identifier, 200).toLowerCase();
   if (!credential) throw new ApiError('Username, email or phone number is required.');
   if (!password) throw new ApiError('Password is required.');
+  // Brute-force guard: too many tries from one address, or for one account, wait a while.
+  await checkLimit(db, 'login_ip', ipKey);
+  await checkLimit(db, 'login_id', credential);
 
   const user =
     (await findUser(db, 'username', credential)) ||
@@ -306,12 +317,19 @@ export async function loginWithPassword(env, identifier, password) {
     (await findUser(db, 'phone', credential));
 
   if (!user) {
+    await recordAttempt(db, 'login_ip', ipKey);
     return { success: true, authenticated: false, registered: false, needsRegistration: true, user: null };
   }
   if (user.status !== 'ACTIVE') throw new ApiError('This account is not active.', 403);
   if (!(await verifyPassword(String(password), user.password_hash, user.password_salt))) {
+    await recordAttempt(db, 'login_ip', ipKey);
+    await recordAttempt(db, 'login_id', credential);
+    if (!user.password_hash) {
+      throw new ApiError('This account signs in with Google, or has no password yet. Use "Forgot password?" to set one.', 401);
+    }
     throw new ApiError('Credential or password is not valid.', 401);
   }
+  await clearAttempts(db, 'login_id', credential);
   await touchLastLogin(db, user.correspondent_id);
   return { success: true, authenticated: true, registered: true, needsRegistration: false, user: sanitizeUser(user) };
 }

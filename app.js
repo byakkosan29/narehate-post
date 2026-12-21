@@ -3013,7 +3013,10 @@ function updateCorrespondentGreeting() {
 function enterCentralOffice() {
 
   const office =
-    getElement('central-office');
+    (
+      getElement('environment-view') ||
+      getElement('central-office')
+    ); // the office element is #environment-view (fixed 2026-12-21: #central-office does not exist, so leaving a room showed a blank screen)
 
   const room =
     getElement('room-view');
@@ -3067,7 +3070,10 @@ const ROOMS = {
       'CARTOGRAPHY DEPARTMENT',
 
     description:
-      'Routes, places and roads that may or may not exist.'
+      'Routes, places and roads that may or may not exist.',
+
+    path:
+      '/rooms/map/map.html'
 
   },
 
@@ -3104,7 +3110,10 @@ const ROOMS = {
       'ARCHIVE DEPARTMENT',
 
     description:
-      'Records of correspondence, events and places from another time.'
+      'Records of correspondence, events and places from another time.',
+
+    path:
+      '/rooms/archives/archives.html'
 
   },
 
@@ -3138,7 +3147,10 @@ const ROOMS = {
       'PUBLIC INFORMATION',
 
     description:
-      'Announcements, warnings, schedules and ordinary public notices.'
+      'Announcements, warnings, schedules and ordinary public notices.',
+
+    path:
+      '/rooms/notices/notices.html'
 
   },
 
@@ -3155,7 +3167,10 @@ const ROOMS = {
       'CENTRAL DISPATCH DESK',
 
     description:
-      'The working desk where correspondence passes through the office.'
+      'The working desk where correspondence passes through the office.',
+
+    path:
+      '/rooms/dispatch/dispatch.html'
 
   },
 
@@ -3172,7 +3187,30 @@ const ROOMS = {
       'CORRESPONDENT REGISTRY',
 
     description:
-      'Your personal correspondence record and subscription.'
+      'Your personal correspondence record and subscription.',
+
+    path:
+      '/rooms/portal/portal.html'
+
+  },
+
+
+  museum: {
+
+    number:
+      '08',
+
+    title:
+      'Postal Museum',
+
+    status:
+      'COLLECTIONS DEPARTMENT',
+
+    description:
+      'Portraits of the correspondents and the issues kept under glass.',
+
+    path:
+      '/rooms/museum/museum.html'
 
   }
 
@@ -3454,7 +3492,10 @@ function closeRoom(
 
 
   const office =
-    getElement('central-office');
+    (
+      getElement('environment-view') ||
+      getElement('central-office')
+    ); // the office element is #environment-view (fixed 2026-12-21: #central-office does not exist, so leaving a room showed a blank screen)
 
   const roomView =
     getElement('room-view');
@@ -3723,7 +3764,101 @@ function bindEvents() {
 
   bindCredentialAuthenticationEvents();
 
+  bindAccountLinks();
+
 }
+
+
+/* =========================================================
+   <Start> ACCOUNT LINKS
+   ---------------------------------------------------------
+   "Forgot password?" at the gate opens /account.html.
+   The correspondent badge in the office header opens the
+   Correspondent Portal (profile, password, my data).
+   ========================================================= */
+
+function bindAccountLinks() {
+
+  const forgot =
+    getElement(
+      'gate-forgot-password'
+    );
+
+  if (forgot) {
+
+    forgot.addEventListener(
+      'click',
+      function() {
+
+        window.location.href =
+          '/account.html#forgot';
+
+      }
+    );
+
+  }
+
+
+  const badge =
+    getElement(
+      'environment-correspondent'
+    );
+
+  if (badge) {
+
+    badge.setAttribute('role', 'button');
+    badge.setAttribute('tabindex', '0');
+    badge.setAttribute('title', 'My account');
+    badge.style.cursor = 'pointer';
+
+    const openPortal =
+      function(event) {
+
+        if (
+          event.type === 'keydown' &&
+          event.key !== 'Enter' &&
+          event.key !== ' '
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (APP.user) {
+          openRoom('portal');
+        }
+
+      };
+
+    badge.addEventListener('click', openPortal);
+    badge.addEventListener('keydown', openPortal);
+
+  }
+
+}
+
+/* Show the signed-in correspondent's name on the office badge. */
+function refreshCorrespondentBadge() {
+
+  const badge =
+    getElement(
+      'environment-correspondent'
+    );
+
+  if (!badge) {
+    return;
+  }
+
+  badge.textContent =
+    APP.user && (APP.user.NAME || APP.user.USERNAME)
+      ? (APP.user.NAME || APP.user.USERNAME)
+      : 'VISITOR';
+
+}
+
+/* =========================================================
+   <Finish> ACCOUNT LINKS
+   ========================================================= */
 
 
 /* =========================================================
@@ -4489,6 +4624,8 @@ async function enterCentralOfficeAfterCredentialLogin() {
      ----------------------------------------- */
 
   await prepareApplication();
+
+  refreshCorrespondentBadge();
 
 
   /* -----------------------------------------

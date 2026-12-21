@@ -1,0 +1,9 @@
+{
+  "name": "narehate-post",
+  "private": true,
+  "type": "module",
+  "description": "Narehate Postal Service on Cloudflare Pages. No build step and no packages: tests use Node 22's built-in test runner and SQLite.",
+  "scripts": {
+    "test": "node --test --no-warnings tests/*.test.js"
+  }
+}

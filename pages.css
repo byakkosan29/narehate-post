@@ -1,0 +1,85 @@
+/*
+ * FILE NOTE
+ * What: the look of the small stand-alone pages: account.html (password, email check, unsubscribe) and privacy.html.
+ */
+:root {
+  --paper: #eee1ce;
+  --paper-soft: rgba(238, 225, 206, 0.74);
+  --line: rgba(238, 225, 206, 0.24);
+  --glass: rgba(18, 14, 10, 0.8);
+  --error: #f0a48f;
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; min-height: 100%; }
+
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: var(--paper);
+  background: #15110d url('/assets/environments/registration-bg.webp') center / cover fixed no-repeat;
+  line-height: 1.6;
+}
+
+.page {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 4rem;
+}
+
+.page.is-wide { max-width: 46rem; }
+
+.card {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1.75rem 1.5rem;
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--paper-soft);
+}
+
+h1 { font-weight: normal; font-size: 1.8rem; margin: 0.3rem 0 1rem; }
+h2 { font-weight: normal; font-size: 1.25rem; margin: 2rem 0 0.5rem; }
+p, li { color: var(--paper-soft); }
+
+label { display: block; margin: 1rem 0 0.3rem; font-size: 0.9rem; }
+
+input {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+  color: #211b16;
+  background: var(--paper);
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+
+button {
+  margin-top: 1.25rem;
+  padding: 0.75rem 1.2rem;
+  font: inherit;
+  letter-spacing: 0.08em;
+  color: #211b16;
+  background: var(--paper);
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+button[disabled] { opacity: 0.6; cursor: progress; }
+
+a { color: var(--paper); text-underline-offset: 3px; }
+
+.status { margin-top: 1rem; min-height: 1.5rem; }
+.status.is-error { color: var(--error); }
+
+.back { display: inline-block; margin-top: 1.5rem; }
+
+[hidden] { display: none !important; }

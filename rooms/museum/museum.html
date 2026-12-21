@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!--
+  FILE NOTE
+  What: the Postal Museum room (08), opened in a frame by app.js (ROOMS.museum.path). Logic: museum.js. Look: ../teller/teller.css + ../_shared/room.css.
+  Careful: all text from the database is set with textContent in museum.js, never as HTML.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Narehate Postal Service — Postal Museum</title>
+  <link rel="stylesheet" href="../teller/teller.css">
+  <link rel="stylesheet" href="../_shared/room.css">
+</head>
+<body>
+  <main class="teller-room" aria-label="Narehate Postal Service Postal Museum">
+    <img class="teller-background is-dim" src="/assets/environments/main_office.webp" alt="" aria-hidden="true">
+    <div class="teller-atmosphere" aria-hidden="true"></div>
+
+    <header class="teller-header">
+      <div class="teller-identity">
+        <div class="teller-eyebrow">Narehate Postal Service</div>
+        <h1 class="teller-title">Postal Museum</h1>
+        <div class="teller-department">Collections Department</div>
+      </div>
+      <div class="room-mark">
+        <div class="room-number">08</div>
+        <div class="room-label">Central Office</div>
+      </div>
+    </header>
+
+    <section class="teller-content" aria-labelledby="room-heading">
+      <h2 id="room-heading" class="counter-heading">Faces of Narehate</h2>
+      <p class="counter-introduction">Portraits of the people who write from Narehate, and the issues the office keeps under glass.</p>
+      <div class="teller-services" role="group" aria-label="Postal Museum services">
+        <button type="button" class="teller-service" data-service="people">
+          <span class="service-number">SERVICE 01</span>
+          <span class="service-name">The Correspondents</span>
+          <span class="service-description">Who writes to you, and from where.</span>
+        </button>
+        <button type="button" class="teller-service" data-service="collection">
+          <span class="service-number">SERVICE 02</span>
+          <span class="service-name">The Collection</span>
+          <span class="service-description">Issues kept under glass.</span>
+        </button>
+      </div>
+
+      <div id="room-panel" class="teller-panel" role="dialog" aria-modal="true" aria-labelledby="room-panel-title" hidden>
+        <div class="teller-panel-card">
+          <div class="teller-panel-head">
+            <h3 id="room-panel-title" class="teller-panel-title">Postal Museum</h3>
+            <button type="button" id="room-panel-close" class="teller-panel-close" aria-label="Close">×</button>
+          </div>
+          <div id="room-panel-body" class="teller-panel-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="teller-footer">
+      <div class="teller-footer-copy">Narehate Postal Service · Collections Department</div>
+      <button type="button" id="room-back" class="back-button">← Central Office</button>
+    </footer>
+  </main>
+
+  <script src="../_shared/room.js"></script>
+  <script src="./museum.js"></script>
+</body>
+</html>

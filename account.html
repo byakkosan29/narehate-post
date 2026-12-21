@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!--
+  FILE NOTE
+  What: one small page for the links in Narehate emails and the gate's "Forgot password?":
+    /account.html#forgot            ask for a password link
+    /account.html#reset=<token>     choose a new password
+    /account.html#verify=<token>    confirm an email address
+    /account.html#unsubscribe=<token>  stop the monthly letter
+  The token sits after # so it never reaches server logs or other sites. Logic: account.js. Look: pages.css.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Narehate Postal Service — Your account</title>
+  <link rel="stylesheet" href="/pages.css">
+</head>
+<body>
+  <main class="page">
+    <div class="card">
+      <div class="eyebrow">Narehate Postal Service</div>
+
+      <section id="view-forgot" hidden>
+        <h1>Forgot your password?</h1>
+        <p>Type your username or email. If the account has an email, we send a link to choose a new password.</p>
+        <form id="forgot-form">
+          <label for="forgot-identifier">Username or email</label>
+          <input id="forgot-identifier" name="identifier" autocomplete="username" required>
+          <button type="submit">Send the link</button>
+        </form>
+      </section>
+
+      <section id="view-reset" hidden>
+        <h1>Choose a new password</h1>
+        <form id="reset-form">
+          <label for="reset-password">New password (8 or more characters)</label>
+          <input id="reset-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+          <label for="reset-again">Type it again</label>
+          <input id="reset-again" name="again" type="password" minlength="8" autocomplete="new-password" required>
+          <button type="submit">Save my new password</button>
+        </form>
+      </section>
+
+      <section id="view-verify" hidden>
+        <h1>Confirming your email…</h1>
+      </section>
+
+      <section id="view-unsubscribe" hidden>
+        <h1>Stop the monthly letter?</h1>
+        <p>Your subscription will be cancelled. You can subscribe again at the Teller at any time.</p>
+        <button type="button" id="unsubscribe-button">Yes, stop my letters</button>
+      </section>
+
+      <section id="view-unknown" hidden>
+        <h1>This link is not complete</h1>
+        <p>Please open the link from your email again, or go back to the office.</p>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <a class="back" href="/">← Back to the Central Office</a>
+    </div>
+  </main>
+  <script src="/account.js"></script>
+</body>
+</html>

@@ -163,7 +163,7 @@
 
   /* ---------- navigation ---------- */
   const loaders = {
-    overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices,
+    overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices, paper: () => {},
     settings: loadSettings, correspondents: () => loadUsers(), subscribers: loadSubscribers, orders: loadOrders, monthly: loadMonthly, dispatch: loadDispatches
   };
   function show(tab) {

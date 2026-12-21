@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Narehate Gazette maker</title>
+<link rel="stylesheet" href="paper.css">
+<style>
+ body.printing #preview{display:none}
+ body:not(.printing) #printroot{display:none}
+ @media print{#preview{display:none}#printroot{display:block!important}}
+</style></head>
+<body>
+<div id="preview"></div>
+<script src="hyph-en.js"></script>
+<script src="paper.js"></script>
+<script>
+ /* Standalone use (also used for testing): paper.html?src=sample.json&mode=reading|a4 */
+ (function () {
+   var q = new URLSearchParams(location.search), src = q.get('src');
+   if (!src) return;
+   document.fonts.load('8pt Garamond').then(function () { return document.fonts.ready; }).then(function () { return fetch(src); })
+     .then(function (r) { return r.json(); })
+     .then(function (d) {
+       var info = Paper.make(d); var mode = q.get('mode') || 'reading';
+       var st = document.createElement('style'); st.textContent = '@page{size:' + (mode === 'a4' ? '297mm 210mm' : '148mm 210mm') + ';margin:0}@media print{#preview{display:block!important}body{background:none}.pages{display:block;padding:0}.sheet-label{display:none}}'; document.head.appendChild(st);
+       Paper.show(document.getElementById('preview'), mode, mode !== 'a4');
+       document.title = 'READY ' + JSON.stringify(info);
+     });
+ })();
+</script>
+</body></html>

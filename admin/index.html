@@ -78,6 +78,7 @@
       <a href="#issues" data-tab="issues">Issues &amp; letters</a>
       <a href="#cast" data-tab="cast">Characters &amp; places</a>
       <a href="#notices" data-tab="notices">Notices</a>
+      <a href="#paper" data-tab="paper">Newspaper</a>
       <p class="side-group">Readers</p>
       <a href="#orders" data-tab="orders">Shopee orders <span id="nav-orders" class="nav-count" hidden></span></a>
       <a href="#correspondents" data-tab="correspondents">Correspondents</a>
@@ -115,6 +116,22 @@
           <div id="issue-list" class="issue-list" role="list" aria-label="Issues"></div>
           <div id="issue-detail" class="issue-detail"></div>
         </div>
+      </section>
+
+      <!-- NEWSPAPER -->
+      <section data-panel="paper" aria-labelledby="h-paper" hidden>
+        <h2 id="h-paper" class="ui-title">Newspaper</h2>
+        <p class="ui-muted">Paste the issue&rsquo;s newspaper content (JSON). The page layout is automatic: it adds sheets when there is a lot, squeezes into one sheet when there is less, and sizes the text to fill the pages. Nothing is saved on the server.</p>
+        <label class="ui-field"><span>Newspaper content</span>
+          <textarea id="paper-json" class="ui-input" rows="10" spellcheck="false" placeholder='{"meta":{...},"items":[...],"filler":[...]}'></textarea></label>
+        <div class="quick-row">
+          <button type="button" id="paper-make" class="ui-btn is-primary">Make preview</button>
+          <button type="button" id="paper-sample" class="ui-btn">Load sample</button>
+          <button type="button" id="paper-print-a4" class="ui-btn">Print A4 sheets</button>
+          <button type="button" id="paper-print-a5" class="ui-btn">Save A5 pages (PDF)</button>
+        </div>
+        <p id="paper-info" class="ui-muted" role="status"></p>
+        <iframe id="paper-frame" title="Newspaper preview" src="./paper/paper.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe>
       </section>
 
       <!-- CHARACTERS & PLACES -->
@@ -230,5 +247,6 @@
   </script>
   <!-- <Finish> STAFF ROOM INSIDE THE BUILDING -->
   <script src="./admin.js"></script>
+  <script src="./paper/panel.js"></script>
 </body>
 </html>

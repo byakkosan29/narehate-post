@@ -14,6 +14,8 @@ This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Nare
 | Admin desk | `/admin/` | Issues, letters, subscribers, the monthly run, paper dispatch, notices |
 | Old version | branch `legacy-apps-script-frontend` | The previous site that called Google Apps Script, saved untouched |
 
+**Finding your way around:** every file has a short note in [`docs/files/`](docs/files/README.md) (what it is, where it fits, what to be careful about).
+
 ## Deploy on Cloudflare Pages
 
 This repo is already connected to the Cloudflare Pages project **narehate-post**. The site is served from the repo root, so the build settings stay as they are (no build command, output directory = root). What the project still needs:

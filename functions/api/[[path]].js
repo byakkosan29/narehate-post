@@ -37,8 +37,23 @@ function publicConfig(env) {
     appVersion: APP.VERSION,
     tagline: APP.TAGLINE,
     googleClientId: env.GOOGLE_CLIENT_ID || null,
-    shopUrl: env.SHOP_URL || null
+    shopUrl: env.SHOP_URL || null,
+    plans: shopPlans(env)
   };
+}
+
+/* The four plans on /subscribe.html. Each plan can have its own Shopee product link (SHOP_URL_<n>M) and price text
+   (SHOP_PRICE_<n>M). A plan with no link of its own falls back to SHOP_URL; with neither, the page shows "coming soon". */
+const PLAN_MONTHS = [1, 3, 6, 12];
+function shopPlans(env) {
+  return PLAN_MONTHS.map((months) => {
+    const url = env['SHOP_URL_' + months + 'M'] || env.SHOP_URL || null;
+    return {
+      months,
+      url: url && /^https:\/\//.test(url) ? url : null,
+      price: env['SHOP_PRICE_' + months + 'M'] || null
+    };
+  });
 }
 
 const PUBLIC = {

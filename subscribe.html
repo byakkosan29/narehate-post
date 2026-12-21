@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  FILE NOTE
+  What: "Start here" page for buying the Narehate letter. Open to everyone, no sign-in needed. Three steps: pick a
+  1/3/6/12 month plan (button opens that plan's Shopee product), what to write in the Shopee order note, and what happens
+  after the order. Indonesian and English with a switch (Indonesian first). Logic: subscribe.js. Look: pages.css.
+  Linked from: the gate, the door, the Central Office header, Central Dispatch and the Teller.
+  Careful: plan links and prices come from /api/config (SHOP_URL_1M ... SHOP_URL_12M, SHOP_PRICE_1M ..., fallback
+  SHOP_URL). Do not type real links here; set them in Cloudflare so this public repo stays clean.
+-->
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17130f">
+  <meta name="description" content="Berlangganan surat bulanan Narehate. Subscribe to the monthly Narehate letter.">
+  <title>Narehate Postal Service — Berlangganan / Subscribe</title>
+  <link rel="stylesheet" href="/pages.css">
+</head>
+<body class="show-id">
+  <main class="page is-wide">
+    <div class="card">
+      <div class="subscribe-top">
+        <div class="eyebrow">Narehate Postal Service</div>
+        <div class="lang-switch" role="group" aria-label="Bahasa / Language">
+          <button type="button" data-set-lang="id" aria-pressed="true">ID</button>
+          <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+
+      <h1>
+        <span lang="id">Berlangganan surat Narehate</span>
+        <span lang="en">Subscribe to the Narehate letter</span>
+      </h1>
+      <p>
+        <span lang="id">Satu surat setiap bulan, dari kota yang tak pernah ada. Pembayaran lewat toko Shopee kami. Cukup tiga langkah.</span>
+        <span lang="en">One letter every month, from a town that never existed. You pay in our Shopee shop. Three steps.</span>
+      </p>
+
+      <ol class="step-strip" aria-hidden="true">
+        <li><b>1</b><span lang="id">Pilih paket</span><span lang="en">Pick a plan</span></li>
+        <li><b>2</b><span lang="id">Pesan di Shopee</span><span lang="en">Order on Shopee</span></li>
+        <li><b>3</b><span lang="id">Kami aktifkan</span><span lang="en">We switch it on</span></li>
+      </ol>
+
+      <!-- STEP 1 -->
+      <section class="step" aria-labelledby="step1-title">
+        <h2 id="step1-title">
+          <span class="step-number">1</span>
+          <span lang="id">Pilih paket</span><span lang="en">Pick a plan</span>
+        </h2>
+        <div id="plan-grid" class="plan-grid" role="radiogroup" aria-labelledby="step1-title">
+          <!-- filled by subscribe.js; these four are the fallback if the script cannot reach /api/config -->
+        </div>
+        <a id="plan-buy" class="buy-button" href="#" target="_blank" rel="noopener" hidden></a>
+        <p id="plan-soon" class="note" hidden>
+          <span lang="id">Toko Shopee kami segera dibuka. Tautan paket akan muncul di sini.</span>
+          <span lang="en">Our Shopee shop opens soon. The plan links will appear here.</span>
+        </p>
+        <p class="note">
+          <span lang="id">Di Shopee, pilih juga cara kirim: <b>Email</b>, <b>Pos</b> (surat kertas), atau <b>Keduanya</b>. Tidak ada perpanjangan otomatis.</span>
+          <span lang="en">On Shopee, also choose the delivery: <b>Email</b>, <b>Post</b> (paper letter) or <b>Both</b>. Nothing renews by itself.</span>
+        </p>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="step" aria-labelledby="step2-title">
+        <h2 id="step2-title">
+          <span class="step-number">2</span>
+          <span lang="id">Sebelum bayar: tulis akunmu</span><span lang="en">Before you pay: write your account</span>
+        </h2>
+        <p>
+          <span lang="id">Di kolom <b>"Pesan untuk Penjual"</b> di Shopee, tulis email atau username akun Narehate kamu. Dari situ kami tahu surat ini untuk siapa.</span>
+          <span lang="en">In the <b>"Message for Seller"</b> box on Shopee, write the email or username of your Narehate account. That is how we know who the letter is for.</span>
+        </p>
+        <div class="note-example" aria-label="Contoh / Example">Narehate: nama@email.com</div>
+        <p class="note">
+          <span lang="id">Belum punya akun? <a href="/">Daftar gratis di Correspondence Gate</a> dulu, atau tulis saja emailmu lalu daftar nanti dengan email yang sama.</span>
+          <span lang="en">No account yet? <a href="/">Register free at the Correspondence Gate</a> first, or just write your email and register later with the same email.</span>
+        </p>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="step" aria-labelledby="step3-title">
+        <h2 id="step3-title">
+          <span class="step-number">3</span>
+          <span lang="id">Setelah kamu pesan</span><span lang="en">After you order</span>
+        </h2>
+        <ul class="after-list">
+          <li>
+            <span lang="id">Kantor Narehate mencocokkan pesananmu dengan akunmu, biasanya dalam 1×24 jam setelah pembayaran.</span>
+            <span lang="en">The Narehate office matches your order to your account, usually within 24 hours after payment.</span>
+          </li>
+          <li>
+            <span lang="id">Langgananmu menjadi <b>AKTIF</b> sampai tanggal "dibayar sampai". Cek di Kantor Pusat → <b>Teller</b> → Subscription.</span>
+            <span lang="en">Your subscription becomes <b>ACTIVE</b> until its "paid until" date. Check it in the Central Office → <b>Teller</b> → Subscription.</span>
+          </li>
+          <li>
+            <span lang="id">Surat email masuk ke inbox-mu. Surat kertas bisa dilacak di <b>Central Dispatch</b> → Track My Letters.</span>
+            <span lang="en">Email letters arrive in your inbox. Paper letters can be tracked in <b>Central Dispatch</b> → Track My Letters.</span>
+          </li>
+          <li>
+            <span lang="id">Mau lanjut? Beli paket lagi sebelum tanggalnya habis; bulannya ditambahkan.</span>
+            <span lang="en">Want more? Buy another plan before the date ends; the months are added on.</span>
+          </li>
+          <li>
+            <span lang="id">Ada kendala? Kirim pesan lewat chat toko Shopee kami.</span>
+            <span lang="en">Something wrong? Message us through the Shopee shop chat.</span>
+          </li>
+        </ul>
+      </section>
+
+      <p class="page-links">
+        <a href="/"><span lang="id">← Masuk ke kantor pos</span><span lang="en">← Enter the post office</span></a>
+        <a href="/privacy.html"><span lang="id">Privasi</span><span lang="en">Privacy</span></a>
+      </p>
+    </div>
+  </main>
+  <script src="/subscribe.js"></script>
+</body>
+</html>

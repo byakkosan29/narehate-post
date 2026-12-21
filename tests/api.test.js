@@ -335,3 +335,23 @@ test('public town content and backup export', async () => {
   assert.equal(backup.body.data.users.length, 1);
   assert.equal(backup.body.data.users[0].password_hash, undefined, 'no password hashes in backups');
 });
+
+/* ---------------- plans on /subscribe.html ---------------- */
+test('config lists the four plans with their own links, falling back to SHOP_URL', async () => {
+  Object.assign(env, {
+    SHOP_URL: 'https://shopee.co.id/narehate',
+    SHOP_URL_3M: 'https://shopee.co.id/narehate-3',
+    SHOP_PRICE_3M: 'Rp 135.000',
+    SHOP_URL_6M: 'http://not-https.example'
+  });
+  const r = await call('config');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.plans.map((p) => p.months), [1, 3, 6, 12]);
+  assert.equal(r.body.plans[0].url, 'https://shopee.co.id/narehate');
+  assert.equal(r.body.plans[1].url, 'https://shopee.co.id/narehate-3');
+  assert.equal(r.body.plans[1].price, 'Rp 135.000');
+  assert.equal(r.body.plans[2].url, null, 'a link that is not https is never shown');
+  for (const key of ['SHOP_URL', 'SHOP_URL_3M', 'SHOP_URL_6M']) delete env[key];
+  const empty = await call('config');
+  assert.ok(empty.body.plans.every((p) => p.url === null));
+});

@@ -124,15 +124,15 @@
   /* ---------- SERVICE 02 — SUBSCRIPTION ---------- */
 
   const STATUS_TEXT = {
-    PENDING: 'Received. It starts once your payment is linked (see Central Dispatch → How to Subscribe).',
+    PENDING: 'Received. It starts once your Shopee order is linked. Choose a plan below.',
     ACTIVE: 'Active. A new letter arrives every month.',
     INACTIVE: 'Paused by the office.',
-    EXPIRED: 'Your paid months have ended. Renew at the shop to keep your letters coming.'
+    EXPIRED: 'Your paid months have ended. Choose a new plan to keep your letters coming.'
   };
 
-  function shopLink(url, label) {
-    if (!url || !/^https:\/\//.test(url)) return null;
-    return el('a', { class: 'teller-panel-button', href: url, target: '_blank', rel: 'noopener', text: label });
+  /* Opens the plan picker (subscribe.html) in the whole window, not inside this room's frame. */
+  function shopLink(label) {
+    return el('a', { class: 'teller-panel-button', href: '/subscribe.html', target: '_top', text: label });
   }
 
   async function showSubscription() {
@@ -210,7 +210,7 @@
 
     const nodes = [status];
     if (sub && (sub.status === 'PENDING' || sub.status === 'EXPIRED')) {
-      nodes.push(shopLink(result.shopUrl, sub.status === 'EXPIRED' ? 'Renew at the shop' : 'Pay at the shop'));
+      nodes.push(shopLink(sub.status === 'EXPIRED' ? 'Renew: choose a plan' : 'Pay: choose a plan'));
     }
     nodes.push(form);
     if (sub) {

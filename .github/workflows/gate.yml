@@ -1,5 +1,6 @@
 # Gate: blocks a merge when a secret is typed in code, a file does not parse, or line endings are mixed.
 # tools/factory/check.py is a plain script with no dependencies. See it for the rules.
+# Then the API tests run (npm test: Node 22's own test runner and SQLite, no packages to install).
 name: gate
 on:
   pull_request:
@@ -12,10 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - name: Gate (pull request)
         if: github.event_name == 'pull_request'
         run: python3 tools/factory/check.py . --base origin/${{ github.base_ref }}
       - name: Gate (push)
         if: github.event_name != 'pull_request'
         run: python3 tools/factory/check.py .
+      - name: API tests
+        run: npm test

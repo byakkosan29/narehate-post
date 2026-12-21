@@ -1,6 +1,7 @@
 /*
  * FILE NOTE
  * Used by: every other file in functions/. APP holds the name, version and the session length (1 hour).
+ * getDb() also runs the column upgrades in SCHEMA_UPGRADES (each once per cold start; "duplicate column" is ignored).
  * Careful: safeEqual compares secrets in constant time; keep using it for tokens.
  */
 /* =========================================================
@@ -9,11 +10,11 @@
    Small helpers shared by every API action.
    ========================================================= */
 
-import { SCHEMA_STATEMENTS } from './schema.js';
+import { SCHEMA_STATEMENTS, SCHEMA_UPGRADES } from './schema.js';
 
 export const APP = {
   NAME: 'Narehate Postal Service',
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
   TAGLINE: 'Correspondence from somewhere that never existed.',
   CORRESPONDENT_PREFIX: 'NPS-C-',
   SESSION_TTL_SECONDS: 60 * 60 // 1 hour, same as the Apps Script version
@@ -89,7 +90,40 @@ export async function getDb(env) {
   }
   if (!schemaReady) {
     await env.DB.batch(SCHEMA_STATEMENTS.map(sql => env.DB.prepare(sql)));
+    for (const sql of SCHEMA_UPGRADES) {
+      try {
+        await env.DB.prepare(sql).run();
+      } catch (error) {
+        if (!/duplicate column/i.test(String(error && error.message || error))) throw error;
+      }
+    }
     schemaReady = true;
   }
   return env.DB;
+}
+
+/* For tests only: forget that the schema was applied. */
+export function resetSchemaFlag() {
+  schemaReady = false;
+}
+
+/* The visitor's IP address, hashed so the raw address is never stored. */
+export async function clientKey(request) {
+  const ip = (request && request.headers && request.headers.get('CF-Connecting-IP')) || 'unknown';
+  return (await sha256Hex('ip:' + ip)).slice(0, 32);
+}
+
+/* Add whole months to an ISO date-time and return a new ISO string. */
+export function addMonths(iso, months) {
+  const date = new Date(iso);
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + Number(months));
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
+  return date.toISOString();
+}
+
+export function siteUrl(env) {
+  return String(env.SITE_URL || '').replace(/\/$/, '');
 }

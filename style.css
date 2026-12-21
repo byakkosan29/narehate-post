@@ -5312,3 +5312,53 @@ body {
 /* =========================================================
    <Finish> EXTERNAL ROOM FRAME
    ========================================================= */
+
+
+/* =========================================================
+   <Start> GATE PRIVACY LINK
+   ========================================================= */
+
+.gate-privacy {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+.gate-privacy a {
+  color: inherit;
+  opacity: 0.75;
+  text-underline-offset: 3px;
+}
+
+.gate-privacy a:hover,
+.gate-privacy a:focus-visible {
+  opacity: 1;
+}
+
+/* =========================================================
+   <Finish> GATE PRIVACY LINK
+   ========================================================= */
+
+/* =========================================================
+   <Start> CORRESPONDENT BADGE (opens the Correspondent Portal)
+   ---------------------------------------------------------
+   The header ignores clicks (pointer-events: none) so the
+   artwork hotspots under it stay clickable. The badge alone
+   takes clicks again.
+   ========================================================= */
+
+.environment-correspondent[role="button"] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.environment-correspondent[role="button"]:hover,
+.environment-correspondent[role="button"]:focus-visible {
+  border-color: rgba(255, 248, 235, 0.55);
+  outline: none;
+}
+
+/* =========================================================
+   <Finish> CORRESPONDENT BADGE
+   ========================================================= */

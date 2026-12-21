@@ -25,7 +25,10 @@ This repo is already connected to the Cloudflare Pages project **narehate-post**
    | --- | --- | --- |
    | `ADMIN_TOKEN` | Secret | A long random password (16+ characters). Unlocks `/admin/`. |
    | `GOOGLE_CLIENT_ID` | Text | Your Google OAuth Web client ID, only if you want "Sign in with Google". Add `https://narehate-post.pages.dev` to its *Authorized JavaScript origins*. |
-   | `SITE_URL` | Text | `https://narehate-post.pages.dev` (used in the monthly email) |
+   | `SITE_URL` | Text | `https://narehate-post.pages.dev` (used in emails: password links, unsubscribe links, and the Shopee return address) |
+   | `SHOP_URL` | Text | Optional. Your Shopee shop link. Readers see a "Pay / Renew at the shop" button. |
+   | `ADMIN_EMAIL` | Text | Optional. Where error alerts go (at most one email an hour; needs email sending on). |
+   | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_ENV` | Text, Secret, Text | Optional. Automatic Shopee order sync (see *Shopee* below). |
 3. **Redeploy** (*Deployments* → latest → *Retry deployment*) so the binding and settings are picked up.
 4. Open `https://narehate-post.pages.dev/api/status`. You should see `"status":"ONLINE"`.
 
@@ -34,7 +37,7 @@ Every push to `main` deploys again on its own.
 ## How the monthly letter works
 
 1. A reader signs up and picks **Subscription** at the Teller (email, post, or both; post needs an address). The subscription starts as **PENDING**.
-2. In `/admin/` → *Subscribers*, set it to **ACTIVE** (for example once they've paid). Only ACTIVE subscriptions receive letters.
+2. The reader pays at the Shopee shop and writes their Narehate email in the order note. Link the order in `/admin/` → *Shopee* (or press *+ months* in *Subscribers*). The subscription becomes **ACTIVE** until its **paid-until** date, then turns **EXPIRED** by itself. Only ACTIVE subscriptions receive letters. (Rows made before 2026-12-21 have no paid-until date and never end until you set one.)
 3. Each month: *Issues & letters* → create the issue (e.g. `002`), write its letters, set them to **PUBLISHED**.
 4. *Monthly run* → **Step 1 · Prepare this issue**. For every active subscriber this:
    - puts the letters into their **My Mail** at the Teller,
@@ -57,16 +60,48 @@ The code is written for [Resend](https://resend.com) (free tier: 3,000 emails a 
 
 Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `functions/_lib/mail.js` needs to change.
 
+## Shopee (paying for the letter)
+
+Readers pay in your Shopee shop. Each order adds months to their subscription. One order number counts once.
+
+**By hand (works today):** `/admin/` → *Shopee* → type the order number, the reader's email/username/NPS-C id, and the months.
+
+**Automatic (needs Shopee Open Platform keys):**
+
+1. Name the product variations with a SKU: `NAREHATE-1M`, `NAREHATE-3M`, `NAREHATE-6M`, `NAREHATE-12M`. Add `-POST`, `-EMAIL` or `-BOTH` to set the delivery (for example `NAREHATE-3M-POST`).
+2. Ask buyers to write their Narehate email (or username) in the note to the seller.
+3. At open.shopee.com make an app (type *Seller In House System*). Put its Partner ID and Key in Cloudflare as `SHOPEE_PARTNER_ID` (Text), `SHOPEE_PARTNER_KEY` (**Secret**) and `SHOPEE_ENV` (`test` first, `live` later). Redeploy.
+4. In the Shopee app settings, set the redirect domain to your `SITE_URL` and the push URL to `<SITE_URL>/api/shopee/push` (order status push).
+5. `/admin/` → *Shopee* → **Connect shop**, sign in as the shop owner. Then **Sync orders now** reads the last 7 days.
+
+Paid orders whose note matches an account are linked at once; the rest wait in the list for you. The automatic part could not be tried against real Shopee yet: test with `SHOPEE_ENV=test` first.
+
+## Accounts, safety and backups
+
+- **Forgot password:** the gate's *Forgot password?* opens `/account.html`. With email sending off, readers are told to ask you; make a one-time link in *Subscribers* → *reset link* and send it by chat.
+- **Email check:** new sign-ups get a confirmation email (once email sending is on). The admin list shows *(not confirmed)*.
+- **Correspondent Portal:** clicking your name in the office opens it: edit details, change password, download my data, delete my account.
+- **Unsubscribe:** every monthly email has a one-click unsubscribe link. Failed emails are tried again, three tries in all.
+- **Sign-in limits:** 8 wrong passwords for one account, or 30 tries from one address, in 15 minutes → wait. Wrong admin token 5 times → that address waits 15 minutes.
+- **Errors:** unexpected errors are saved; see `/admin/` → *Health*.
+- **Backups:** `/admin/` → *Health* → *Download backup*. There is also a weekly encrypted backup in GitHub Actions (`.github/workflows/backup.yml`; needs three repository secrets, listed at the top of that file).
+- **Privacy notice:** `/privacy.html` (Indonesian and English).
+
+## Tests
+
+`npm test` runs the API tests (Node 22+, nothing to install). They also run on every pull request.
+
 ## API
 
 `GET /api/status | config | time | version | notices` and `POST /api` with `{ "action": "...", ... }`.
 
 | Group | Actions |
 | --- | --- |
-| Public | `status`, `config`, `time`, `version`, `notices`, `centralofficebackground` |
-| Sign-in (same names as the Apps Script) | `auth`, `user`, `register`, `credentiallogin`, `credentialregister`, `sessionvalidate`, `sessionlogout` |
-| Reader (needs `sessionToken`) | `subscriptionget`, `subscriptionstart`, `subscriptioncancel`, `addresssave`, `mymail`, `letterread`, `mydispatches` |
-| Admin (needs header `X-Admin-Token`) | `adminoverview`, `adminissues`, `adminissuesave`, `adminlettersave`, `adminsubscriptions`, `adminsubscriptionstatus`, `adminprepareissue`, `adminoutbox`, `adminsendqueued`, `admindispatches`, `admindispatchupdate`, `adminnoticesave` |
+| Public | `status`, `config`, `time`, `version`, `notices`, `issues`, `town`, `centralofficebackground` |
+| Sign-in and links (same names as the Apps Script) | `auth`, `user`, `register`, `credentiallogin`, `credentialregister`, `sessionvalidate`, `sessionlogout`, `passwordresetrequest`, `passwordreset`, `emailconfirm`, `unsubscribe` |
+| Reader (needs `sessionToken`) | `subscriptionget`, `subscriptionstart`, `subscriptioncancel`, `addresssave`, `mymail`, `letterread`, `mydispatches`, `profileupdate`, `passwordchange`, `emailcheckresend`, `accountexport`, `accountdelete` |
+| Admin (needs header `X-Admin-Token`) | `adminoverview`, `adminissues`, `adminissuesave`, `adminlettersave`, `adminsubscriptions`, `adminsubscriptionstatus`, `adminsubscriptionextend`, `adminsubscriptionpaiduntil`, `adminresetlink`, `adminprepareissue`, `adminoutbox`, `adminsendqueued`, `admindispatches`, `admindispatchupdate`, `adminnotices`, `adminnoticesave`, `admintown`, `admincharactersave`, `adminlocationsave`, `adminshopeeorders`, `adminshopeelink`, `adminshopeeignore`, `adminshopeeauthlink`, `adminshopeesync`, `adminhealth`, `adminexport` |
+| Shopee (called by Shopee) | `POST /api/shopee/push` (signed), `GET /api/shopee/callback` (shop sign-in) |
 
 ## What changed from the Apps Script version
 

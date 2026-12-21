@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!--
+  FILE NOTE
+  What: the Archives room (03), opened in a frame by app.js (ROOMS.archives.path). Logic: archives.js. Look: ../teller/teller.css + ../_shared/room.css.
+  Careful: all text from the database is set with textContent in archives.js, never as HTML.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Narehate Postal Service — Archives</title>
+  <link rel="stylesheet" href="../teller/teller.css">
+  <link rel="stylesheet" href="../_shared/room.css">
+</head>
+<body>
+  <main class="teller-room" aria-label="Narehate Postal Service Archives">
+    <img class="teller-background is-dim" src="/assets/environments/main_office.webp" alt="" aria-hidden="true">
+    <div class="teller-atmosphere" aria-hidden="true"></div>
+
+    <header class="teller-header">
+      <div class="teller-identity">
+        <div class="teller-eyebrow">Narehate Postal Service</div>
+        <h1 class="teller-title">Archives</h1>
+        <div class="teller-department">Archive Department</div>
+      </div>
+      <div class="room-mark">
+        <div class="room-number">03</div>
+        <div class="room-label">Central Office</div>
+      </div>
+    </header>
+
+    <section class="teller-content" aria-labelledby="room-heading">
+      <h2 id="room-heading" class="counter-heading">Records from another time</h2>
+      <p class="counter-introduction">Every letter that reached you is filed here by issue, along with the register of past issues of the Narehate post.</p>
+      <div class="teller-services" role="group" aria-label="Archives services">
+        <button type="button" class="teller-service" data-service="mine">
+          <span class="service-number">SERVICE 01</span>
+          <span class="service-name">My Archive</span>
+          <span class="service-description">Your letters, filed by issue.</span>
+        </button>
+        <button type="button" class="teller-service" data-service="issues">
+          <span class="service-number">SERVICE 02</span>
+          <span class="service-name">Past Issues</span>
+          <span class="service-description">Every issue the office has sent out.</span>
+        </button>
+      </div>
+
+      <div id="room-panel" class="teller-panel" role="dialog" aria-modal="true" aria-labelledby="room-panel-title" hidden>
+        <div class="teller-panel-card">
+          <div class="teller-panel-head">
+            <h3 id="room-panel-title" class="teller-panel-title">Archives</h3>
+            <button type="button" id="room-panel-close" class="teller-panel-close" aria-label="Close">×</button>
+          </div>
+          <div id="room-panel-body" class="teller-panel-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="teller-footer">
+      <div class="teller-footer-copy">Narehate Postal Service · Archive Department</div>
+      <button type="button" id="room-back" class="back-button">← Central Office</button>
+    </footer>
+  </main>
+
+  <script src="../_shared/room.js"></script>
+  <script src="./archives.js"></script>
+</body>
+</html>

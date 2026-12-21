@@ -124,10 +124,16 @@
   /* ---------- SERVICE 02 — SUBSCRIPTION ---------- */
 
   const STATUS_TEXT = {
-    PENDING: 'Received. The office will confirm it soon.',
+    PENDING: 'Received. It starts once your payment is linked (see Central Dispatch → How to Subscribe).',
     ACTIVE: 'Active. A new letter arrives every month.',
-    INACTIVE: 'Paused by the office.'
+    INACTIVE: 'Paused by the office.',
+    EXPIRED: 'Your paid months have ended. Renew at the shop to keep your letters coming.'
   };
+
+  function shopLink(url, label) {
+    if (!url || !/^https:\/\//.test(url)) return null;
+    return el('a', { class: 'teller-panel-button', href: url, target: '_blank', rel: 'noopener', text: label });
+  }
 
   async function showSubscription() {
     open('Subscription');
@@ -150,6 +156,7 @@
       ? el('p', { class: 'teller-panel-note' }, [
           el('strong', { text: 'Status: ' + sub.status }),
           document.createTextNode(' — ' + (STATUS_TEXT[sub.status] || '') + ' Delivery: ' + sub.delivery + '.' +
+            (sub.renewal_at ? ' Paid until: ' + formatDate(sub.renewal_at) + '.' : '') +
             (sub.current_issue ? ' Latest issue: ' + sub.current_issue + '.' : ''))
         ])
       : el('p', { class: 'teller-panel-note', text: 'You have no subscription yet. Choose how the monthly letter should reach you.' });
@@ -201,7 +208,11 @@
       }
     });
 
-    const nodes = [status, form];
+    const nodes = [status];
+    if (sub && (sub.status === 'PENDING' || sub.status === 'EXPIRED')) {
+      nodes.push(shopLink(result.shopUrl, sub.status === 'EXPIRED' ? 'Renew at the shop' : 'Pay at the shop'));
+    }
+    nodes.push(form);
     if (sub) {
       nodes.push(el('button', {
         type: 'button', class: 'teller-panel-button is-quiet', text: 'Cancel my subscription',
@@ -211,7 +222,13 @@
         }
       }));
     }
-    show(nodes);
+    nodes.push(el('button', {
+      type: 'button', class: 'teller-panel-button is-quiet', text: 'My details and password →',
+      onclick: function () {
+        if (window.parent && window.parent !== window && typeof window.parent.openRoom === 'function') window.parent.openRoom('portal');
+      }
+    }));
+    show(nodes.filter(Boolean));
   }
 
   /* ---------- SERVICE 03 — DISPATCH ---------- */

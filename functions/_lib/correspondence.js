@@ -1,6 +1,8 @@
 /*
  * FILE NOTE
  * Careful: subscriptions start PENDING and only ACTIVE ones receive letters. Postal addresses are personal data of subscribers.
+ * renewal_at means "paid until". expireSubscriptions() turns ACTIVE rows past that date into EXPIRED; it runs before every read
+ * that cares (Pages has no timer). An ACTIVE row with no renewal_at never ends (rows made before 2026-12-21).
  * Used by: functions/api/[[path]].js (member and admin actions).
  */
 /* =========================================================
@@ -12,23 +14,68 @@
    Apps Script version (only empty sheets).
    ========================================================= */
 
-import { ApiError, getDb, newId, nowIso, str } from './util.js';
+import { ApiError, addMonths, getDb, newId, nowIso, siteUrl, str } from './util.js';
 import { renderIssueEmail, sendEmail, emailReady } from './mail.js';
+import { createToken } from './tokens.js';
 
 const DELIVERY = ['EMAIL', 'POST', 'BOTH'];
+export const PLAN_MONTHS = [1, 3, 6, 12];
+const MAX_SEND_ATTEMPTS = 3;
+
+/* ---------------------------------------------------------
+   PAID PERIOD
+   --------------------------------------------------------- */
+export async function expireSubscriptions(db) {
+  await db.prepare(
+    `UPDATE subscriptions SET status = 'EXPIRED'
+      WHERE status = 'ACTIVE' AND renewal_at IS NOT NULL AND renewal_at != '' AND renewal_at < ?1`
+  ).bind(nowIso()).run();
+}
+
+/* Add paid months to a subscription and make it ACTIVE. Paid time that is
+   left is kept: 1 month bought with 10 days left gives 1 month + 10 days. */
+export async function extendSubscription(db, subscriptionId, months, source = 'MANUAL') {
+  months = Number(months);
+  if (!Number.isInteger(months) || months < 1 || months > 36) throw new ApiError('Months must be a whole number from 1 to 36.');
+  const sub = await db.prepare('SELECT * FROM subscriptions WHERE subscription_id = ?1').bind(str(subscriptionId, 60)).first();
+  if (!sub) throw new ApiError('That subscription does not exist.', 404);
+  const now = nowIso();
+  const stillPaid = sub.status === 'ACTIVE' && sub.renewal_at && sub.renewal_at > now;
+  const paidUntil = addMonths(stillPaid ? sub.renewal_at : now, months);
+  await db.prepare(
+    `UPDATE subscriptions SET status = 'ACTIVE', renewal_at = ?1, source = ?2, cancelled_at = NULL,
+       started_at = COALESCE(started_at, ?3) WHERE subscription_id = ?4`
+  ).bind(paidUntil, str(source, 20), now, sub.subscription_id).run();
+  return { subscription_id: sub.subscription_id, renewal_at: paidUntil };
+}
+
+/* The reader's current subscription row, or a new PENDING one. */
+export async function ensureSubscription(db, correspondentId, delivery = 'EMAIL') {
+  const current = await db.prepare(
+    "SELECT * FROM subscriptions WHERE correspondent_id = ?1 AND status != 'CANCELLED' ORDER BY created_at DESC LIMIT 1"
+  ).bind(correspondentId).first();
+  if (current) return current;
+  const id = newId('SUB');
+  await db.prepare(
+    `INSERT INTO subscriptions (subscription_id, correspondent_id, plan, delivery, status, created_at)
+     VALUES (?1, ?2, 'MONTHLY_LETTER', ?3, 'PENDING', ?4)`
+  ).bind(id, correspondentId, DELIVERY.includes(delivery) ? delivery : 'EMAIL', nowIso()).run();
+  return db.prepare('SELECT * FROM subscriptions WHERE subscription_id = ?1').bind(id).first();
+}
 
 /* ---------------------------------------------------------
    CORRESPONDENT SIDE (needs a session)
    --------------------------------------------------------- */
 export async function getMySubscription(env, user) {
   const db = await getDb(env);
+  await expireSubscriptions(db);
   const subscription = await db.prepare(
     "SELECT * FROM subscriptions WHERE correspondent_id = ?1 AND status != 'CANCELLED' ORDER BY created_at DESC LIMIT 1"
   ).bind(user.CORRESPONDENT_ID).first();
   const address = await db.prepare(
     'SELECT * FROM postal_addresses WHERE correspondent_id = ?1 AND is_default = 1 LIMIT 1'
   ).bind(user.CORRESPONDENT_ID).first();
-  return { success: true, subscription: subscription || null, address: address || null };
+  return { success: true, subscription: subscription || null, address: address || null, shopUrl: env.SHOP_URL || null };
 }
 
 function cleanAddress(input = {}) {
@@ -85,8 +132,10 @@ export async function startMySubscription(env, user, payload) {
     throw new ApiError('Please add a postal address for posted letters.');
   }
   if (current.subscription) {
-    await db.prepare('UPDATE subscriptions SET delivery = ?1 WHERE subscription_id = ?2')
-      .bind(delivery, current.subscription.subscription_id).run();
+    // An expired subscription asks again: it goes back to PENDING until a new payment.
+    await db.prepare(
+      "UPDATE subscriptions SET delivery = ?1, status = CASE WHEN status = 'EXPIRED' THEN 'PENDING' ELSE status END WHERE subscription_id = ?2"
+    ).bind(delivery, current.subscription.subscription_id).run();
   } else {
     await db.prepare(
       `INSERT INTO subscriptions (subscription_id, correspondent_id, plan, delivery, status, created_at)
@@ -162,7 +211,9 @@ export async function getPublicNotices(env) {
    --------------------------------------------------------- */
 export async function adminOverview(env) {
   const db = await getDb(env);
-  const count = async (sql) => ((await db.prepare(sql).first()) || {}).n || 0;
+  await expireSubscriptions(db);
+  const count = async (sql, ...args) => ((await db.prepare(sql).bind(...args).first()) || {}).n || 0;
+  const in14 = new Date(Date.now() + 14 * 86400000).toISOString();
   return {
     success: true,
     emailReady: emailReady(env),
@@ -172,7 +223,11 @@ export async function adminOverview(env) {
       pendingSubscriptions: await count("SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'PENDING'"),
       issues: await count('SELECT COUNT(*) AS n FROM issues'),
       letters: await count('SELECT COUNT(*) AS n FROM letters'),
-      queuedEmails: await count("SELECT COUNT(*) AS n FROM email_outbox WHERE status = 'QUEUED'")
+      queuedEmails: await count("SELECT COUNT(*) AS n FROM email_outbox WHERE status = 'QUEUED'"),
+      endingSoon: await count("SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'ACTIVE' AND renewal_at != '' AND renewal_at <= ?1", in14),
+      noEndDate: await count("SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'ACTIVE' AND (renewal_at IS NULL OR renewal_at = '')"),
+      unmatchedShopee: await count("SELECT COUNT(*) AS n FROM shopee_orders WHERE link_status = 'UNMATCHED'"),
+      errorsThisWeek: await count('SELECT COUNT(*) AS n FROM error_log WHERE at > ?1', new Date(Date.now() - 7 * 86400000).toISOString())
     }
   };
 }
@@ -236,9 +291,10 @@ export async function adminSaveLetter(env, input = {}) {
 
 export async function adminListSubscriptions(env) {
   const db = await getDb(env);
+  await expireSubscriptions(db);
   const { results } = await db.prepare(
-    `SELECT s.subscription_id, s.status, s.delivery, s.started_at, s.current_issue, s.created_at,
-            u.correspondent_id, u.name, u.username, u.email,
+    `SELECT s.subscription_id, s.status, s.delivery, s.started_at, s.renewal_at, s.source, s.current_issue, s.created_at,
+            u.correspondent_id, u.name, u.username, u.email, u.email_verified_at,
             a.city, a.country
        FROM subscriptions s
        JOIN users u ON u.correspondent_id = s.correspondent_id
@@ -248,10 +304,29 @@ export async function adminListSubscriptions(env) {
   return { success: true, subscriptions: results };
 }
 
+export async function adminExtendSubscription(env, subscriptionId, months) {
+  const db = await getDb(env);
+  const result = await extendSubscription(db, subscriptionId, months, 'MANUAL');
+  return { ...(await adminListSubscriptions(env)), extended: result };
+}
+
+/* Fix a "paid until" date by hand (empty = no end date). */
+export async function adminSetPaidUntil(env, subscriptionId, date) {
+  const db = await getDb(env);
+  const value = str(date, 10);
+  if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ApiError('Use a date like 2027-03-31.');
+  await db.prepare(
+    `UPDATE subscriptions SET renewal_at = ?1,
+       status = CASE WHEN status = 'EXPIRED' AND (?1 IS NULL OR ?1 > ?2) THEN 'ACTIVE' ELSE status END
+     WHERE subscription_id = ?3`
+  ).bind(value ? value + 'T23:59:59.000Z' : null, nowIso(), str(subscriptionId, 60)).run();
+  return adminListSubscriptions(env);
+}
+
 export async function adminSetSubscriptionStatus(env, subscriptionId, status) {
   const db = await getDb(env);
   status = str(status, 20).toUpperCase();
-  if (!['PENDING', 'ACTIVE', 'INACTIVE', 'CANCELLED'].includes(status)) throw new ApiError('Unknown status.');
+  if (!['PENDING', 'ACTIVE', 'INACTIVE', 'EXPIRED', 'CANCELLED'].includes(status)) throw new ApiError('Unknown status.');
   await db.prepare(
     `UPDATE subscriptions SET status = ?1,
        started_at = CASE WHEN ?1 = 'ACTIVE' AND started_at IS NULL THEN ?2 ELSE started_at END,
@@ -274,6 +349,7 @@ export async function adminPrepareIssue(env, issueId) {
   const db = await getDb(env);
   const issue = await db.prepare('SELECT * FROM issues WHERE issue_id = ?1').bind(str(issueId, 60)).first();
   if (!issue) throw new ApiError('That issue does not exist.', 404);
+  await expireSubscriptions(db);
 
   const letters = (await db.prepare(
     "SELECT * FROM letters WHERE issue_id = ?1 AND status = 'PUBLISHED' ORDER BY published_at"
@@ -312,7 +388,11 @@ export async function adminPrepareIssue(env, issueId) {
     }
     if (sub.delivery === 'EMAIL' || sub.delivery === 'BOTH') {
       if (sub.email) {
-        const email = renderIssueEmail(env, issue, letters, sub);
+        const already = await db.prepare('SELECT 1 FROM email_outbox WHERE correspondent_id = ?1 AND issue_id = ?2')
+          .bind(sub.correspondent_id, issue.issue_id).first();
+        const unsubscribeUrl = already || !siteUrl(env) ? ''
+          : siteUrl(env) + '/account.html#unsubscribe=' + (await createToken(db, sub.correspondent_id, 'UNSUBSCRIBE'));
+        const email = renderIssueEmail(env, issue, letters, sub, unsubscribeUrl);
         statements.push(db.prepare(
           `INSERT OR IGNORE INTO email_outbox (outbox_id, correspondent_id, issue_id, to_email, subject, body_text, status, created_at)
            VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'QUEUED', ?7)`
@@ -333,7 +413,7 @@ export async function adminPrepareIssue(env, issueId) {
 export async function adminListOutbox(env) {
   const db = await getDb(env);
   const { results } = await db.prepare(
-    'SELECT outbox_id, issue_id, to_email, subject, status, error, created_at, sent_at FROM email_outbox ORDER BY created_at DESC LIMIT 300'
+    'SELECT outbox_id, issue_id, to_email, subject, status, error, attempts, created_at, sent_at FROM email_outbox ORDER BY created_at DESC LIMIT 300'
   ).all();
   return { success: true, emailReady: emailReady(env), outbox: results };
 }
@@ -344,22 +424,31 @@ export async function adminSendQueued(env, limit = 25) {
   }
   const db = await getDb(env);
   const queued = (await db.prepare(
-    "SELECT * FROM email_outbox WHERE status = 'QUEUED' ORDER BY created_at LIMIT ?1"
-  ).bind(Math.min(Number(limit) || 25, 50)).all()).results;
+    `SELECT * FROM email_outbox
+      WHERE status = 'QUEUED' OR (status = 'FAILED' AND attempts < ?2)
+      ORDER BY attempts, created_at LIMIT ?1`
+  ).bind(Math.min(Number(limit) || 25, 50), MAX_SEND_ATTEMPTS).all()).results;
   let sent = 0, failed = 0;
   for (const item of queued) {
     try {
-      await sendEmail(env, { to: item.to_email, subject: item.subject, text: item.body_text });
-      await db.prepare("UPDATE email_outbox SET status = 'SENT', sent_at = ?1, error = NULL WHERE outbox_id = ?2")
+      const unsubscribe = /(https:\/\/\S+#unsubscribe=[0-9a-f]+)/.exec(item.body_text || '');
+      await sendEmail(env, {
+        to: item.to_email, subject: item.subject, text: item.body_text,
+        headers: unsubscribe ? { 'List-Unsubscribe': '<' + unsubscribe[1] + '>' } : undefined
+      });
+      await db.prepare("UPDATE email_outbox SET status = 'SENT', sent_at = ?1, error = NULL, attempts = attempts + 1 WHERE outbox_id = ?2")
         .bind(nowIso(), item.outbox_id).run();
       sent++;
     } catch (error) {
-      await db.prepare("UPDATE email_outbox SET status = 'FAILED', error = ?1 WHERE outbox_id = ?2")
+      await db.prepare("UPDATE email_outbox SET status = 'FAILED', error = ?1, attempts = attempts + 1 WHERE outbox_id = ?2")
         .bind(String(error.message || error).slice(0, 500), item.outbox_id).run();
       failed++;
     }
   }
-  return { success: true, sent, failed, remaining: Math.max(0, queued.length - sent - failed) };
+  const left = await db.prepare(
+    "SELECT COUNT(*) AS n FROM email_outbox WHERE status = 'QUEUED' OR (status = 'FAILED' AND attempts < ?1)"
+  ).bind(MAX_SEND_ATTEMPTS).first();
+  return { success: true, sent, failed, remaining: Number(left && left.n) || 0 };
 }
 
 export async function adminUpdateDispatch(env, input = {}) {
@@ -408,4 +497,77 @@ export async function adminSaveNotice(env, input = {}) {
      ON CONFLICT(notice_id) DO UPDATE SET title=?2, category=?3, content=?4, expires_at=?6, status=?7`
   ).bind(notice.notice_id, notice.title, notice.category, notice.content, nowIso(), notice.expires_at, notice.status).run();
   return { success: true, notice };
+}
+
+/* ---------------------------------------------------------
+   TOWN CONTENT (for the Map Room, the Museum and Central
+   Dispatch). Public: no personal data here.
+   --------------------------------------------------------- */
+export async function getPublicIssues(env) {
+  const db = await getDb(env);
+  const { results } = await db.prepare(
+    `SELECT i.issue_id, i.issue_number, i.title, i.description, i.release_date, i.status, i.hero_image, i.price, i.shop_url, i.cta_label,
+            (SELECT COUNT(*) FROM letters l WHERE l.issue_id = i.issue_id AND l.status = 'PUBLISHED') AS letter_count
+       FROM issues i WHERE i.status IN ('PUBLISHED', 'ARCHIVED') ORDER BY i.issue_number DESC LIMIT 60`
+  ).all();
+  return { success: true, issues: results, shopUrl: env.SHOP_URL || null };
+}
+
+export async function getPublicTown(env) {
+  const db = await getDb(env);
+  const characters = (await db.prepare(
+    "SELECT character_id, name, role, description FROM characters WHERE status = 'ACTIVE' ORDER BY name LIMIT 200"
+  ).all()).results;
+  const locations = (await db.prepare(
+    "SELECT location_id, name, type, description FROM locations WHERE status = 'ACTIVE' ORDER BY name LIMIT 200"
+  ).all()).results;
+  return { success: true, characters, locations };
+}
+
+export async function adminListTown(env) {
+  const db = await getDb(env);
+  return {
+    success: true,
+    characters: (await db.prepare('SELECT * FROM characters ORDER BY name').all()).results,
+    locations: (await db.prepare('SELECT * FROM locations ORDER BY name').all()).results
+  };
+}
+
+export async function adminSaveCharacter(env, input = {}) {
+  const db = await getDb(env);
+  const row = {
+    character_id: str(input.character_id, 60) || newId('CHR'),
+    name: str(input.name, 120),
+    role: str(input.role, 120),
+    description: str(input.description, 3000),
+    status: str(input.status, 20).toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE'
+  };
+  if (!row.name) throw new ApiError('Name is required.');
+  await db.prepare(
+    `INSERT INTO characters (character_id, name, role, description, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT(character_id) DO UPDATE SET name=?2, role=?3, description=?4, status=?5`
+  ).bind(row.character_id, row.name, row.role, row.description, row.status, nowIso()).run();
+  return { success: true, character: row };
+}
+
+export async function adminSaveLocation(env, input = {}) {
+  const db = await getDb(env);
+  const row = {
+    location_id: str(input.location_id, 60) || newId('LOC'),
+    name: str(input.name, 120),
+    type: str(input.type, 60),
+    description: str(input.description, 3000),
+    status: str(input.status, 20).toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE'
+  };
+  if (!row.name) throw new ApiError('Name is required.');
+  await db.prepare(
+    `INSERT INTO locations (location_id, name, type, description, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+     ON CONFLICT(location_id) DO UPDATE SET name=?2, type=?3, description=?4, status=?5`
+  ).bind(row.location_id, row.name, row.type, row.description, row.status, nowIso()).run();
+  return { success: true, location: row };
+}
+
+export async function adminListNotices(env) {
+  const db = await getDb(env);
+  return { success: true, notices: (await db.prepare('SELECT * FROM notices ORDER BY published_at DESC LIMIT 100').all()).results };
 }

@@ -5362,3 +5362,98 @@ body {
 /* =========================================================
    <Finish> CORRESPONDENT BADGE
    ========================================================= */
+
+/* =========================================================
+   <Start> BUY ENTRY POINTS (all open /subscribe.html)
+   ---------------------------------------------------------
+   Gate "New here?" box, door link, Central Office header
+   button. The header ignores clicks, so the button turns
+   them back on (like the correspondent badge).
+   ========================================================= */
+
+.gate-subscribe {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  text-align: center;
+  text-decoration: none;
+  color: #211b16;
+  background: #eee1ce;
+  border-radius: 3px;
+}
+
+.gate-subscribe:hover,
+.gate-subscribe:focus-visible {
+  background: #fff6e8;
+  outline: none;
+}
+
+.gate-subscribe-eyebrow {
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.gate-subscribe-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+}
+
+.gate-subscribe-hint {
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.door-subscribe-link {
+  display: table;
+  margin: 18px auto 0;
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #f1eadf;
+  text-underline-offset: 4px;
+}
+
+.environment-header-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.environment-subscribe {
+  pointer-events: auto;
+  white-space: nowrap;
+  padding: 7px 12px;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #211b16;
+  background: #eee1ce;
+  border-radius: 2px;
+}
+
+.environment-subscribe:hover,
+.environment-subscribe:focus-visible {
+  background: #fff6e8;
+  outline: none;
+}
+
+@media (max-width: 768px) {
+  .environment-subscribe {
+    padding: 6px 9px;
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+}
+
+/* =========================================================
+   <Finish> BUY ENTRY POINTS
+   ========================================================= */

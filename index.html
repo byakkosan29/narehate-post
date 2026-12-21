@@ -10,6 +10,7 @@
 <!--
   FILE NOTE
   What: The front door and Central Office shell. Loads style.css and app.js. Rooms open inside it.
+  Buy entry points (all go to /subscribe.html): the gate's "New here?" box, the door's link, the office header button.
   Careful: the Google sign-in script is optional; the page must still load without it.
 -->
 <html lang="en">
@@ -357,6 +358,18 @@
       </p>
 
 
+      <!-- ---------------------------------------------
+           START HERE: HOW TO SUBSCRIBE (subscribe.html)
+           Open to everyone, no sign-in needed.
+           --------------------------------------------- -->
+
+      <a href="/subscribe.html" class="gate-subscribe">
+        <span class="gate-subscribe-eyebrow">Baru di Narehate? · New here?</span>
+        <span class="gate-subscribe-title">Berlangganan surat · Subscribe</span>
+        <span class="gate-subscribe-hint">Pilih paket 1, 3, 6 atau 12 bulan → bayar di Shopee</span>
+      </a>
+
+
       
 
 
@@ -565,6 +578,14 @@
     >
       ENTER
     </button>
+
+
+    <a
+      href="/subscribe.html"
+      class="door-subscribe-link"
+    >
+      Berlangganan · How to subscribe
+    </a>
 
   </div>
 
@@ -1133,10 +1154,24 @@
 
 
     <div
+      class="environment-header-actions"
+    >
+
+      <!-- Always visible on desktop and phone: the start of a purchase (subscribe.html). -->
+      <a
+        href="/subscribe.html"
+        class="environment-subscribe"
+      >
+        Berlangganan · Subscribe
+      </a>
+
+    <div
       id="environment-correspondent"
       class="environment-correspondent"
     >
       VISITOR
+    </div>
+
     </div>
 
   </div>

@@ -1,6 +1,7 @@
 /*
  * FILE NOTE
- * What: the look of the small stand-alone pages: account.html (password, email check, unsubscribe) and privacy.html.
+ * What: the look of the small stand-alone pages: account.html (password, email check, unsubscribe), privacy.html and
+ * subscribe.html (plan cards, steps, language switch: body.show-id / body.show-en hide the other language).
  */
 :root {
   --paper: #eee1ce;
@@ -83,3 +84,49 @@ a { color: var(--paper); text-underline-offset: 3px; }
 .back { display: inline-block; margin-top: 1.5rem; }
 
 [hidden] { display: none !important; }
+
+/* ---------- subscribe.html ---------- */
+body.show-id [lang="en"], body.show-en [lang="id"] { display: none; }
+
+.subscribe-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.lang-switch { display: flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.lang-switch button { margin: 0; padding: 0.3rem 0.7rem; font-size: 0.8rem; color: var(--paper); background: transparent; border-radius: 0; }
+.lang-switch button[aria-pressed="true"] { color: #211b16; background: var(--paper); }
+
+.step-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; list-style: none; padding: 0; margin: 1.5rem 0 0.5rem; }
+.step-strip li { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.85rem; color: var(--paper); }
+.step-strip b, .step-number {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  border: 1px solid var(--paper); font-weight: normal; margin-bottom: 0.3rem;
+}
+.step { border-top: 1px solid var(--line); margin-top: 1.75rem; }
+.step h2 { display: flex; align-items: center; gap: 0.7rem; }
+.step-number { margin: 0; flex: none; color: #211b16; background: var(--paper); }
+
+.plan-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin-top: 1rem; }
+@media (max-width: 560px) { .plan-grid { grid-template-columns: repeat(2, 1fr); } }
+.plan-card {
+  margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem;
+  padding: 0.9rem 0.8rem; text-align: left; letter-spacing: normal;
+  color: var(--paper); background: rgba(238, 225, 206, 0.06); border: 1px solid var(--line);
+}
+.plan-card:hover { border-color: var(--paper-soft); }
+.plan-card[aria-checked="true"] { color: #211b16; background: var(--paper); border-color: var(--paper); }
+.plan-months { font-size: 1.15rem; }
+.plan-letters { font-size: 0.8rem; opacity: 0.8; }
+.plan-price { font-size: 0.85rem; margin-top: 0.35rem; font-family: Arial, sans-serif; }
+
+.buy-button {
+  display: block; margin-top: 1.1rem; padding: 0.95rem 1rem; text-align: center; text-decoration: none;
+  font-size: 1.05rem; letter-spacing: 0.04em; color: #fff; background: #ee4d2d; border-radius: 3px;
+}
+.buy-button:hover { background: #d73f21; }
+.note { font-size: 0.88rem; }
+#plan-soon { margin-top: 1.1rem; padding: 0.8rem 1rem; border: 1px dashed var(--line); border-radius: 3px; }
+.note-example {
+  font-family: 'Courier New', monospace; padding: 0.7rem 0.9rem; border-radius: 3px;
+  color: #211b16; background: var(--paper);
+}
+.after-list li { margin-bottom: 0.45rem; }
+.page-links { display: flex; justify-content: space-between; margin-top: 2rem; }

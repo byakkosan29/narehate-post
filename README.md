@@ -26,7 +26,9 @@ This repo is already connected to the Cloudflare Pages project **narehate-post**
    | `ADMIN_TOKEN` | Secret | A long random password (16+ characters). Unlocks `/admin/`. |
    | `GOOGLE_CLIENT_ID` | Text | Your Google OAuth Web client ID, only if you want "Sign in with Google". Add `https://narehate-post.pages.dev` to its *Authorized JavaScript origins*. |
    | `SITE_URL` | Text | `https://narehate-post.pages.dev` (used in emails: password links, unsubscribe links, and the Shopee return address) |
-   | `SHOP_URL` | Text | Optional. Your Shopee shop link. Readers see a "Pay / Renew at the shop" button. |
+   | `SHOP_URL` | Text | Optional. Your Shopee shop link. Used for any plan that has no link of its own. |
+   | `SHOP_URL_1M`, `SHOP_URL_3M`, `SHOP_URL_6M`, `SHOP_URL_12M` | Text | Optional. The Shopee product link of each plan, used by the plan picker `/subscribe.html`. Must start with `https://`. |
+   | `SHOP_PRICE_1M`, `SHOP_PRICE_3M`, `SHOP_PRICE_6M`, `SHOP_PRICE_12M` | Text | Optional. Price text on each plan card, e.g. `Rp 45.000`. Empty shows "Price on Shopee". |
    | `ADMIN_EMAIL` | Text | Optional. Where error alerts go (at most one email an hour; needs email sending on). |
    | `SHOPEE_PARTNER_ID`, `SHOPEE_PARTNER_KEY`, `SHOPEE_ENV` | Text, Secret, Text | Optional. Automatic Shopee order sync (see *Shopee* below). |
 3. **Redeploy** (*Deployments* → latest → *Retry deployment*) so the binding and settings are picked up.
@@ -63,6 +65,12 @@ Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `f
 ## Shopee (paying for the letter)
 
 Readers pay in your Shopee shop. Each order adds months to their subscription. One order number counts once.
+
+**Where readers start:** `/subscribe.html` (open to everyone). It is linked from the gate ("New here?"), the door, the
+*Subscribe* button in the Central Office header, Central Dispatch → *How to Subscribe*, and the Teller when a
+subscription is waiting for payment or has ended. Readers pick 1, 3, 6 or 12 months, the button opens that plan's Shopee
+product, and the page tells them to write their Narehate email in the order note and what happens after. Until a plan
+has a link (`SHOP_URL_<n>M` or `SHOP_URL`), its button shows "coming soon".
 
 **By hand (works today):** `/admin/` → *Shopee* → type the order number, the reader's email/username/NPS-C id, and the months.
 

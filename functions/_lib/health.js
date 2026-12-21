@@ -54,6 +54,7 @@ export async function adminHealth(env) {
     { name: 'Email sending (Resend)', ok: emailReady(env), why: 'Monthly emails, forgot password, email check. Needs RESEND_API_KEY, EMAIL_FROM, EMAIL_SENDING_ENABLED=true.' },
     { name: 'ADMIN_EMAIL', ok: !!env.ADMIN_EMAIL, why: 'Where error alerts go (needs email sending too).' },
     { name: 'SHOP_URL', ok: !!env.SHOP_URL, why: 'Your Shopee shop link, shown to readers who need to pay or renew.' },
+    { name: 'Plan links (SHOP_URL_1M, _3M, _6M, _12M)', ok: ['1M', '3M', '6M', '12M'].every((m) => !!env['SHOP_URL_' + m]), why: 'One Shopee product per plan on /subscribe.html. Missing ones use SHOP_URL. Prices: SHOP_PRICE_1M etc. (optional text).' },
     { name: 'Shopee keys', ok: shopeeReady(env), why: 'Automatic order sync. Needs SHOPEE_PARTNER_ID, SHOPEE_PARTNER_KEY, SHOPEE_ENV.' },
     { name: 'Google sign-in', ok: !!env.GOOGLE_CLIENT_ID, why: 'Optional "Sign in with Google".' }
   ];

@@ -258,6 +258,13 @@
         if (SPLIT[list[j].o.type] || list[j].o.type === 'lead') continue;
         if (place(pg, list[j])) { list.splice(j, 1); j--; }
       }
+      // still room: pull a later story forward and let it continue on the next page
+      for (var k = from; k < list.length; k++) {
+        var q = list[k];
+        if (q.o.type !== 'story' && q.o.type !== 'text') continue;
+        var n = splitFit(q.o, q.s, pg.flow);
+        if (n > 0) { pg.flow.appendChild(render(q.o, q.s, q.s + n)); q.s += n; break; }
+      }
     }
     var guard = 0;
     function fillPage(pg, list, allowBackfill) {

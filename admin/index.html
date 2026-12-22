@@ -79,6 +79,7 @@
       <a href="#cast" data-tab="cast">Characters &amp; places</a>
       <a href="#notices" data-tab="notices">Notices</a>
       <a href="#paper" data-tab="paper">Newspaper</a>
+      <a href="#letter" data-tab="letter">Handwritten letter</a>
       <p class="side-group">Readers</p>
       <a href="#orders" data-tab="orders">Shopee orders <span id="nav-orders" class="nav-count" hidden></span></a>
       <a href="#correspondents" data-tab="correspondents">Correspondents</a>
@@ -133,6 +134,23 @@
         </div>
         <p id="paper-info" class="ui-muted" role="status"></p>
         <iframe id="paper-frame" title="Newspaper preview" src="./paper/paper.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe>
+      </section>
+
+      <!-- HANDWRITTEN LETTER -->
+      <section data-panel="letter" aria-labelledby="h-letter" hidden>
+        <h2 id="h-letter" class="ui-title">Handwritten letter</h2>
+        <p class="ui-muted">Paste a letter. Pick who wrote it: every character has their own handwriting, ink and paper. English and Indonesian parts split by a line with <code>* * *</code> start on a new page. Use <code>~~word~~</code> for a crossed-out word. Same text + same seed = same letter. Nothing is saved on the server.</p>
+        <label class="ui-field"><span>Letter text</span>
+          <textarea id="letter-text" class="ui-input" rows="10" spellcheck="false" placeholder="Dear ...,&#10;&#10;..."></textarea></label>
+        <div class="quick-row">
+          <select id="letter-style" class="ui-input" style="width:auto" aria-label="Who wrote it"></select>
+          <input id="letter-seed" class="ui-input" style="width:7em" placeholder="Seed" aria-label="Seed (optional)">
+          <button type="button" id="letter-make" class="ui-btn is-primary">Make preview</button>
+          <button type="button" id="letter-sample" class="ui-btn">Load sample</button>
+          <button type="button" id="letter-print" class="ui-btn">Save A5 pages (PDF)</button>
+        </div>
+        <p id="letter-info" class="ui-muted" role="status"></p>
+        <iframe id="letter-frame" title="Letter preview" src="./letter/letter.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe>
       </section>
 
       <!-- CHARACTERS & PLACES -->
@@ -249,5 +267,6 @@
   <!-- <Finish> STAFF ROOM INSIDE THE BUILDING -->
   <script src="./admin.js"></script>
   <script src="./paper/panel.js"></script>
+  <script src="./letter/panel.js"></script>
 </body>
 </html>

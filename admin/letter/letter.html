@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Handwritten letter</title>
+<link rel="stylesheet" href="letter.css"></head>
+<body><div id="preview"></div>
+<script src="letter.js"></script>
+<script>
+ /* Standalone test: letter.html?src=file.txt&style=laika&seed=1 */
+ (function () {
+   var q = new URLSearchParams(location.search), src = q.get('src'); if (!src) return;
+   var fam = ['HCovered','HAurore','HApple','HKalam','HBeanie','HShadows','HElite'];
+   Promise.all(fam.map(function (f) { return document.fonts.load('20px ' + f, 'Abc'); })).then(function () { return fetch(src); })
+     .then(function (r) { return r.text(); })
+     .then(function (t) { var info = Hand.render(t, { style: q.get('style') || 'laika', seed: q.get('seed') || '' }); Hand.show(document.getElementById('preview')); document.title = 'READY ' + JSON.stringify(info); });
+ })();
+</script></body></html>

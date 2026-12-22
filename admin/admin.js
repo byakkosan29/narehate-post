@@ -166,7 +166,7 @@
 
   /* ---------- navigation ---------- */
   const loaders = {
-    overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices, paper: () => {}, letter: () => {},
+    overview: loadOverview, issues: loadIssues, cast: loadCast, notices: loadNotices, paper: () => {}, letter: () => {}, rooms: loadRooms,
     settings: loadSettings, correspondents: () => loadUsers(), subscribers: loadSubscribers, orders: loadOrders, monthly: loadMonthly, dispatch: loadDispatches
   };
   function show(tab) {
@@ -203,7 +203,7 @@
   /* <Finish> MENU RAIL */
 
   /* <Start> JUMP TO: one box to reach any section, issue, letter, character or place (press / or tap Jump to...) */
-  const TABS = [['overview', 'Overview'], ['issues', 'Issues & letters'], ['cast', 'Characters & places'], ['notices', 'Notices'], ['paper', 'Newspaper maker'], ['letter', 'Handwritten letter maker'], ['orders', 'Shopee orders'], ['correspondents', 'Correspondents'], ['subscribers', 'Subscriptions'], ['monthly', 'Monthly run'], ['dispatch', 'Paper dispatch'], ['settings', 'Site settings']];
+  const TABS = [['overview', 'Overview'], ['issues', 'Issues & letters'], ['cast', 'Characters & places'], ['notices', 'Notices'], ['rooms', 'Front page rooms (map, museum, archives, dispatch)'], ['paper', 'Newspaper maker'], ['letter', 'Handwritten letter maker'], ['orders', 'Shopee orders'], ['correspondents', 'Correspondents'], ['subscribers', 'Subscriptions'], ['monthly', 'Monthly run'], ['dispatch', 'Paper dispatch'], ['settings', 'Site settings']];
   function jumpItems() {
     const out = TABS.map(([t, l]) => ({ label: l, hint: 'section', go: () => show(t) }));
     state.issues.forEach((i) => out.push({ label: 'Issue ' + i.issue_number + ' \u00b7 ' + (i.title || ''), hint: 'issue', go: async () => { state.issueId = i.issue_id; state.letterEdit = null; await show('issues'); } }));
@@ -740,6 +740,99 @@
     return form;
   }
   $('#new-notice').addEventListener('click', () => { renderNotices({}); $('#notice-editor').scrollIntoView({ behavior: 'smooth' }); });
+
+
+  /* <Start> FRONT PAGE ROOMS: words and switches for each room, plus the Museum objects */
+  let museumItems = [];
+  const ROOM_SETS = [
+    ['notices', 'Notice Board', ['text_notice_head', 'text_notice_intro'], 'Notices themselves are written in Notices.', () => show('notices'), 'Open Notices'],
+    ['map', 'Map Room', ['map_open', 'text_map_head', 'text_map_intro', 'text_map_soon', 'text_map_empty'], 'Open: a reader sees a pin for every place named in the letters they have opened. Places and their descriptions come from Characters & places.', () => show('cast'), 'Edit places'],
+    ['archives', 'Archives', ['text_archives_head', 'text_archives_intro', 'text_archives_empty'], 'The Archives always shows the issues a reader has received. You can change the words only.'],
+    ['museum', 'Museum', ['museum_open', 'text_museum_head', 'text_museum_intro', 'text_museum_soon', 'text_museum_empty'], 'Open: a reader sees the objects of every issue they have opened. Add the objects below.'],
+    ['dispatch', 'Central Dispatch', ['text_dispatch_head', 'text_dispatch_intro', 'text_dispatch_note'], 'Readers follow their own parcel at the Teller. You prepare and mark parcels in Paper dispatch.', () => show('dispatch'), 'Open Paper dispatch']
+  ];
+  async function loadRooms() {
+    const [{ fields }, issues, art] = await Promise.all([api('adminsettings'), api('adminissues'), api('adminartifacts')]);
+    state.issues = issues.issues; state.letters = issues.letters; museumItems = art.artifacts;
+    const by = Object.fromEntries(fields.map((f) => [f.key, f]));
+    const groups = ROOM_SETS.map(([key, title, keys, hint, go, goLabel]) => el('section', { class: 'ui-sheet paper settings-group' }, [
+      el('div', { class: 'panel-head' }, [el('h3', { class: 'editor-title', text: title }), go ? el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: goLabel, onclick: go }) : null]),
+      el('p', { class: 'ui-muted', text: hint }),
+      el('div', { class: 'grid2' }, keys.filter((k) => by[k]).map((k) => {
+        const f = by[k];
+        if (k.endsWith('_open')) return field('Room status', select(k, [['0', 'Opening soon (closed)'], ['1', 'Open']], f.value));
+        const t = el('textarea', { class: 'ui-textarea', name: k, rows: 2 }); t.value = f.value;
+        return field(f.label, t, true);
+      }))
+    ]));
+    const form = el('form', { novalidate: true, class: 'settings-form' }, groups.concat([el('div', { class: 'row' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save the rooms' })])]));
+    form.addEventListener('submit', (event) => { event.preventDefault(); guard(async () => { await api('adminsettingssave', { values: formData(form) }); flash('Rooms saved. The front page shows them right away.'); await loadRooms(); }, event.submitter); });
+    $('#rooms-form').replaceChildren(form);
+    renderMuseum(null);
+  }
+  function renderMuseum(editing) {
+    const box = $('#museum-items');
+    const issueName = (i) => i.issue_number + ' \u00b7 ' + i.title;
+    const list = el('section', { class: 'ui-sheet paper settings-group' }, [
+      el('div', { class: 'panel-head' }, [el('h3', { class: 'editor-title', text: 'Museum objects' }), el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'New object', onclick: () => renderMuseum({}) })]),
+      el('p', { class: 'ui-muted', text: 'Each object travels with one issue. A reader sees it once they have opened a letter of that issue.' }),
+      table(['Object', 'Issue', 'Status', ''], museumItems.map((o) => [
+        el('span', {}, [el('strong', { text: o.name }), el('small', { class: 'ui-muted', style: 'display:block', text: o.type || '' })]),
+        (o.issue_number || '\u2014') + '', seal(o.status === 'HIDDEN' ? 'ARCHIVED' : 'ACTIVE'),
+        actions(
+          el('button', { type: 'button', class: 'ui-btn is-small is-quiet', text: 'Edit', onclick: () => renderMuseum(o) }),
+          el('button', { type: 'button', class: 'ui-btn is-small is-quiet is-danger', text: 'Delete', onclick: async () => {
+            if (!(await confirmDialog('Delete this object?', '\u201c' + o.name + '\u201d leaves the Museum for good. To keep it, hide it instead.', 'Delete object', true))) return;
+            guard(async () => { museumItems = (await api('adminartifactdelete', { artifactId: o.artifact_id })).artifacts; flash('Object deleted.'); renderMuseum(null); });
+          } }))
+      ]), 'No objects yet. Add the first one.')
+    ]);
+    const nodes = [list];
+    if (editing) {
+      const img = el('input', { type: 'hidden', name: 'image', value: editing.image || '' });
+      const prev = el('img', { alt: '', style: 'max-width:160px;max-height:160px;border-radius:8px;display:' + (editing.image ? 'block' : 'none'), src: editing.image || '' });
+      const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'ui-input' });
+      file.addEventListener('change', () => { if (file.files[0]) guard(async () => {
+        const dataUrl = await shrinkImage(file.files[0]);
+        const r = await api('adminimageupload', { dataUrl });
+        img.value = r.url; prev.src = r.url; prev.style.display = 'block'; flash('Picture uploaded. Save the object to keep it.');
+      }); });
+      const form = el('form', { class: 'form panel', novalidate: true }, [
+        el('input', { type: 'hidden', name: 'artifact_id', value: editing.artifact_id || '' }), img,
+        el('h3', { class: 'wide', text: editing.artifact_id ? 'Edit object' : 'New object' }),
+        field('Name', input('name', editing.name, { required: true })),
+        field('Travels with issue', select('issue_id', state.issues.map((i) => [i.issue_id, issueName(i)]), editing.issue_id, 'Choose an issue')),
+        field('Kind', input('type', editing.type, { placeholder: 'Key, photograph, ticket\u2026' })),
+        field('Status', select('status', [['ACTIVE', 'Shown in the Museum'], ['HIDDEN', 'Hidden']], editing.status || 'ACTIVE')),
+        field('Description', el('textarea', { class: 'ui-textarea', name: 'description', rows: 4, text: editing.description || '' }), true),
+        el('div', { class: 'ui-field wide' }, [el('span', { text: 'Picture (optional)' }), file, prev]),
+        el('div', { class: 'form-actions' }, [el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save object' }), el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Cancel', onclick: () => renderMuseum(null) })])
+      ]);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = formData(form);
+        if (!data.name.trim()) { flash('The object needs a name.', true); return; }
+        guard(async () => { museumItems = (await api('adminartifactsave', { artifact: data })).artifacts; flash('Object saved.'); renderMuseum(null); }, event.submitter);
+      });
+      nodes.push(form);
+    }
+    box.replaceChildren(...nodes);
+  }
+  // pictures are shrunk in the browser so they stay under the upload limit
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const max = 900, k = Math.min(1, max / Math.max(im.width, im.height));
+        const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('That picture could not be read.')); };
+      im.src = url;
+    });
+  }
+  /* <Finish> FRONT PAGE ROOMS */
 
   /* ---------- correspondents ---------- */
   async function loadUsers() {

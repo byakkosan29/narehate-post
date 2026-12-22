@@ -162,7 +162,7 @@ export async function getPublicNotices(env) {
   const db = await getDb(env);
   const { results } = await db.prepare(
     `SELECT notice_id, title, category, content, published_at FROM notices
-      WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at = '' OR expires_at > ?1)
+      WHERE status = 'ACTIVE' AND (expires_at IS NULL OR expires_at = '' OR substr(expires_at, 1, 10) >= substr(?1, 1, 10))
       ORDER BY published_at DESC LIMIT 30`
   ).bind(nowIso()).all();
   return { success: true, notices: results };

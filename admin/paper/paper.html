@@ -19,7 +19,7 @@
    document.fonts.load('8pt Garamond').then(function () { return document.fonts.ready; }).then(function () { return fetch(src); })
      .then(function (r) { return r.json(); })
      .then(function (d) {
-       var info = Paper.make(d); var mode = q.get('mode') || 'reading';
+       var info = Paper.make(d, q.get('lang') || undefined); var mode = q.get('mode') || 'reading';
        var st = document.createElement('style'); st.textContent = '@page{size:' + (mode === 'a4' ? '297mm 210mm' : '148mm 210mm') + ';margin:0}@media print{#preview{display:block!important}body{background:none}.pages{display:block;padding:0}.sheet-label{display:none}}'; document.head.appendChild(st);
        Paper.show(document.getElementById('preview'), mode, mode !== 'a4');
        document.title = 'READY ' + JSON.stringify(info);

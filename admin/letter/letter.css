@@ -1,0 +1,24 @@
+/* Handwritten letter look. Fonts: SIL OFL (see fonts/). */
+@font-face{font-family:"HCovered";src:url("fonts/covered-by-your-grace-latin-400-normal.woff2")}
+@font-face{font-family:"HAurore";src:url("fonts/la-belle-aurore-latin-400-normal.woff2")}
+@font-face{font-family:"HApple";src:url("fonts/homemade-apple-latin-400-normal.woff2")}
+@font-face{font-family:"HKalam";src:url("fonts/kalam-latin-400-normal.woff2")}
+@font-face{font-family:"HBeanie";src:url("fonts/reenie-beanie-latin-400-normal.woff2")}
+@font-face{font-family:"HShadows";src:url("fonts/shadows-into-light-latin-400-normal.woff2")}
+@font-face{font-family:"HElite";src:url("fonts/special-elite-latin-400-normal.woff2")}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#6f6f6f}
+#preview{display:flex;flex-direction:column;align-items:center;gap:6mm;padding:6mm 0}
+.pg{position:relative;width:148mm;height:210mm;overflow:hidden;flex:0 0 auto;break-after:page;page-break-after:page;box-shadow:0 1px 8px rgba(0,0,0,.5)}
+.pg .tex{position:absolute;inset:0;pointer-events:none}
+.pg .txt{position:absolute;overflow:hidden;white-space:normal;text-align:left}
+.w{display:inline-block;white-space:nowrap;transform-origin:50% 80%}
+.w i{font-style:normal;display:inline-block;transform-origin:50% 80%}
+.w.strike{position:relative}
+.w.strike::after{content:"";position:absolute;left:-2%;right:-2%;top:52%;height:0;border-top:1.6px solid currentColor;transform:rotate(-2.5deg);opacity:.85}
+.w.strike::before{content:"";position:absolute;left:0;right:0;top:62%;height:0;border-top:1.2px solid currentColor;transform:rotate(1.8deg);opacity:.7}
+.pbreak{display:block;height:0}
+.sp{display:inline-block}
+@media print{body{background:none}#preview{display:block;padding:0}.pg{box-shadow:none;margin:0}}
+@page{size:148mm 210mm;margin:0}

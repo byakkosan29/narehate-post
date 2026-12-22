@@ -1067,8 +1067,8 @@
   function stageEl(key, children, extraClass) {
     const room = ROOMS[key];
     return el('div', { class: 'room-stage ui on-dark' + (extraClass ? ' ' + extraClass : '') }, [
-      el('h2', { class: 'stage-title', text: ROOM_HEAD[key] || room.title }),
-      el('p', { class: 'stage-intro', text: ROOM_INTRO[key] || room.desc })
+      el('h2', { class: 'stage-title', text: siteText('text_' + key + '_head') || ROOM_HEAD[key] || room.title }),
+      el('p', { class: 'stage-intro', text: siteText('text_' + key + '_intro') || ROOM_INTRO[key] || room.desc })
     ].concat(children || []));
   }
   function stageCard(name, text, onclick) {
@@ -1108,7 +1108,6 @@
       // <Start> NOTICE BOARD HEADER: bare title + explanation, the next issue date as the quiet line
       const nextLine = nextIssueLine();
       const stage = stageEl('notices', [
-        siteText('text_notice_intro') ? el('p', { class: 'stage-intro' }, [document.createTextNode(siteText('text_notice_intro'))]) : null,
         nextLine ? stageNote('Next issue: ' + nextLine) : null
       ].filter(Boolean), 'is-top');
       holder.appendChild(stage);
@@ -1144,7 +1143,7 @@
           stageCard('Subscription', 'Choose delivery and see how to pay.', goTeller('subscription')),
           stageCard('Dispatch', 'Follow a posted letter to your door.', goTeller('dispatch'))
         ]),
-        stageNote('Sending and tracking are handled at the Teller.')
+        stageNote(siteText('text_dispatch_note') || 'Sending and tracking are handled at the Teller.')
       ]));
       return;
     }
@@ -1161,7 +1160,7 @@
         const mail = (result && result.mail) || [];
         body.replaceChildren();
         if (!mail.length) {
-          body.appendChild(el('p', { class: 'stage-note', text: 'Nothing has been shelved yet. Your first issue will be filed here.' }));
+          body.appendChild(el('p', { class: 'stage-note', text: siteText('text_archives_empty') || 'Nothing has been shelved yet. Your first issue will be filed here.' }));
           body.appendChild(el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Visit the Teller', onclick: () => switchRoom('teller') }));
           return;
         }
@@ -1192,6 +1191,48 @@
     }
     // <Finish> ARCHIVES
 
+    // <Start> MAP ROOM + MUSEUM: open when staff switch them on (Staff Room > Front page)
+    if ((key === 'map' || key === 'museum') && siteText(key + '_open') === '1') {
+      const body = el('div', { class: key === 'map' ? 'map-places' : 'museum-cases', 'aria-live': 'polite' }, [el('div', { class: 'ui-skel', style: 'height:64px' }), el('div', { class: 'ui-skel', style: 'height:64px;margin-top:10px' })]);
+      holder.appendChild(stageEl(key, [body]));
+      const saved = readSession();
+      api(key === 'map' ? 'mymap' : 'mymuseum', { sessionToken: saved && saved.sessionToken }).then((result) => {
+        body.replaceChildren();
+        const list = (key === 'map' ? result.places : result.items) || [];
+        if (!list.length) {
+          body.appendChild(el('p', { class: 'stage-note', text: siteText('text_' + key + '_empty') || (key === 'map' ? 'No place has been pinned yet. Places appear here once you have opened the letters that name them.' : 'No object has reached you yet. Objects are filed here beside the letter they came with.') }));
+          body.appendChild(el('button', { type: 'button', class: 'ui-btn is-primary is-small', text: 'Visit the Teller', onclick: () => switchRoom('teller') }));
+          return;
+        }
+        list.forEach((x) => {
+          if (key === 'map') {
+            body.appendChild(el('article', { class: 'map-place' }, [
+              el('span', { class: 'map-pin', 'aria-hidden': 'true', text: '\u25c9' }),
+              el('div', {}, [
+                el('strong', { text: x.name }),
+                x.type ? el('small', { text: x.type }) : null,
+                x.description ? el('p', { text: x.description }) : null,
+                x.issues ? el('small', { class: 'map-issues', text: 'Named in issue ' + String(x.issues).split(',').join(', ') }) : null
+              ])
+            ]));
+          } else {
+            const img = safeCover(x.image);
+            body.appendChild(el('article', { class: 'museum-item' }, [
+              img ? el('img', { src: img, alt: x.name, loading: 'lazy' }) : el('div', { class: 'museum-noimg', 'aria-hidden': 'true', text: '\u2726' }),
+              el('div', {}, [
+                el('strong', { text: x.name }),
+                x.type ? el('small', { text: x.type }) : null,
+                x.description ? el('p', { text: x.description }) : null,
+                el('small', { class: 'map-issues', text: 'Came with issue ' + (x.issue_number || '') + (x.issue_title ? ' \u00b7 ' + x.issue_title : '') })
+              ])
+            ]));
+          }
+        });
+      }).catch((error) => { body.replaceChildren(el('p', { class: 'archive-empty', text: error.message || 'The room could not be opened just now.' })); });
+      return;
+    }
+    // <Finish> MAP ROOM + MUSEUM
+
     // <Start> OPENING SOON NOTE (Map Room, Archives, Museum)
     const SOON = {
       map: 'The cartographers are still inking the first routes. Charts will be pinned here as each issue goes out.',
@@ -1199,7 +1240,7 @@
     };
     holder.appendChild(stageEl(key, [
       el('div', {}, [el('span', { class: 'ui-seal is-pending', text: 'Opening soon' })]),
-      el('p', { class: 'stage-intro soon-line', text: SOON[key] || 'This department has not opened its doors yet.' }),
+      el('p', { class: 'stage-intro soon-line', text: siteText('text_' + key + '_soon') || SOON[key] || 'This department has not opened its doors yet.' }),
       el('div', { class: 'stage-cards is-two' }, [
         stageCard('Visit the Teller', 'Subscribe and read your letters.', () => switchRoom('teller')),
         stageCard('Notice Board', 'Hear when the doors open.', () => switchRoom('notices'))

@@ -18,6 +18,7 @@ import * as post from '../_lib/correspondence.js';
 import * as cms from '../_lib/cms.js';
 import * as studio from '../_lib/studio.js';
 import * as orders from '../_lib/orders.js';
+import * as rooms from '../_lib/rooms.js';
 
 /* ---------------------------------------------------------
    PUBLIC ACTIONS (no sign-in)
@@ -77,6 +78,8 @@ const MEMBER = {
   subscriptioncancel: (env, user) => post.cancelMySubscription(env, user),
   addresssave: (env, user, p) => post.saveMyAddress(env, user, p.address || {}),
   mymail: (env, user) => post.getMyMail(env, user),
+  mymap: (env, user) => rooms.getMyMap(env, user),
+  mymuseum: (env, user) => rooms.getMyMuseum(env, user),
   letterread: (env, user, p) => post.readMyLetter(env, user, p.archiveId),
   mydispatches: (env, user) => post.getMyDispatches(env, user),
   // <Start> READER DETAILS + PAYMENTS
@@ -123,6 +126,9 @@ const ADMIN = {
   adminlocationsave: (env, p) => cms.adminSaveLocation(env, p.location),
   adminlocationdelete: (env, p) => cms.adminDeleteLocation(env, p.locationId),
   adminnotices: (env) => cms.adminListNotices(env),
+  adminartifacts: (env) => rooms.adminListArtifacts(env),
+  adminartifactsave: (env, p) => rooms.adminSaveArtifact(env, p.artifact),
+  adminartifactdelete: (env, p) => rooms.adminDeleteArtifact(env, p.artifactId),
   adminnoticedelete: (env, p) => cms.adminDeleteNotice(env, p.noticeId),
   adminusers: (env, p) => cms.adminListUsers(env, p.search),
   // <Start> CENTRAL CONTROL

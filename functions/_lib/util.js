@@ -96,7 +96,8 @@ export async function getDb(env) {
       'CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(correspondent_id)',
       'ALTER TABLE users ADD COLUMN shopee_username TEXT',
       'ALTER TABLE users ADD COLUMN nudges_hidden TEXT',
-      'ALTER TABLE letters ADD COLUMN audio_url TEXT'
+      'ALTER TABLE letters ADD COLUMN audio_url TEXT',
+      'ALTER TABLE artifacts ADD COLUMN image TEXT'
       // <Finish> SHOPEE ORDERS + SEALED LETTERS
     ]) {
       try { await env.DB.prepare(sql).run(); } catch (e) { /* column already there */ }

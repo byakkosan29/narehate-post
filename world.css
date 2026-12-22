@@ -837,3 +837,13 @@ a.room-link:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3
 .archive-issue summary { align-items: center; }
 .archive-cover { width: 44px; height: 56px; object-fit: cover; border-radius: 3px; border: 1px solid rgba(226, 196, 140, 0.5); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); flex: none; margin-right: 12px; }
 /* <Finish> COVERS */
+
+/* <Start> MAP ROOM + MUSEUM */
+.map-places, .museum-cases { display: grid; gap: 12px; max-width: 760px; }
+.map-place, .museum-item { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(226, 196, 140, 0.35); background: rgba(20, 15, 11, 0.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); text-align: left; }
+.map-place strong, .museum-item strong { display: block; font-size: 1.1rem; }
+.map-place small, .museum-item small { display: block; opacity: .75; letter-spacing: .06em; }
+.map-place p, .museum-item p { margin: 6px 0; line-height: 1.5; }
+.map-pin { color: #e2c48c; font-size: 1.3rem; line-height: 1.2; }
+.museum-item img, .museum-noimg { flex: none; width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: rgba(226, 196, 140, 0.12); display: grid; place-items: center; font-size: 1.6rem; color: #e2c48c; }
+/* <Finish> MAP ROOM + MUSEUM */

@@ -33,6 +33,25 @@ export const SETTINGS = {
   unlock_days:     { label: 'Open the digital copy this many days after shipping', def: '14', pub: false },
   clerk_name:      { label: 'Name of the clerk who greets new readers', def: 'The clerk', pub: true },
   // <Finish> SHOPEE
+  // <Start> ROOM WORDS + SWITCHES (front page rooms, edited in Staff Room > Front page)
+  text_notice_head:  { label: 'Notice Board heading', def: '', pub: true },
+  map_open:          { label: 'Map Room is open (1) or opening soon (0)', def: '0', pub: true },
+  text_map_head:     { label: 'Map Room heading', def: '', pub: true },
+  text_map_intro:    { label: 'Map Room introduction', def: '', pub: true },
+  text_map_soon:     { label: 'Map Room "opening soon" line', def: '', pub: true },
+  text_map_empty:    { label: 'Map Room when no place has been pinned yet', def: '', pub: true },
+  text_archives_head:  { label: 'Archives heading', def: '', pub: true },
+  text_archives_intro: { label: 'Archives introduction', def: '', pub: true },
+  text_archives_empty: { label: 'Archives when nothing is shelved', def: '', pub: true },
+  museum_open:       { label: 'Museum is open (1) or opening soon (0)', def: '0', pub: true },
+  text_museum_head:  { label: 'Museum heading', def: '', pub: true },
+  text_museum_intro: { label: 'Museum introduction', def: '', pub: true },
+  text_museum_soon:  { label: 'Museum "opening soon" line', def: '', pub: true },
+  text_museum_empty: { label: 'Museum when no object has reached the reader', def: '', pub: true },
+  text_dispatch_head:  { label: 'Central Dispatch heading', def: '', pub: true },
+  text_dispatch_intro: { label: 'Central Dispatch introduction', def: '', pub: true },
+  text_dispatch_note:  { label: 'Central Dispatch line under the cards', def: '', pub: true },
+  // <Finish> ROOM WORDS + SWITCHES
   text_lobby_intro:  { label: 'Lobby greeting line', def: '', pub: true },
   text_notice_intro: { label: 'Notice Board introduction', def: '', pub: true },
   text_teller_intro: { label: 'Teller introduction', def: '', pub: true },
@@ -87,7 +106,8 @@ export async function adminSaveSettings(env, values = {}) {
       if (!(n >= 1 && n <= 28)) throw new ApiError('Issue day must be between 1 and 28.');
       value = String(n);
     }
-    if (key === 'signups_open') value = value === '0' ? '0' : '1';
+    if (key === 'signups_open' || key === 'map_open' || key === 'museum_open') value = value === '1' ? '1' : '0';
+    if (key === 'signups_open') value = String(values[key]).trim() === '0' ? '0' : '1';
     statements.push(db.prepare(
       `INSERT INTO config (key, value, description) VALUES (?1, ?2, ?3)
        ON CONFLICT(key) DO UPDATE SET value = ?2`

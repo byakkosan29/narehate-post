@@ -116,6 +116,7 @@
     $('#desk').hidden = true;
     $('#lock').hidden = true;
     $('#quick').hidden = true;
+    $('#jump-btn').hidden = true;
     $('#unlock').hidden = false;
   }
   async function unlock() {
@@ -125,7 +126,8 @@
     $('#desk').hidden = false;
     $('#lock').hidden = false;
     $('#quick').hidden = false;
-    show(location.hash.slice(1) || 'overview');
+    $('#jump-btn').hidden = false;
+    show(location.hash.slice(1) || (function () { try { return localStorage.getItem('nps-last-tab'); } catch (e) { return ''; } })() || 'overview');
   }
   function unlockError(message) { const box = $('#unlock-error'); box.textContent = message; box.hidden = false; }
   async function afterSignIn() {
@@ -160,6 +162,7 @@
     await unlock();
   }, $('#claim-btn')));
   $('#lock').addEventListener('click', lock);
+  $('#side-lock').addEventListener('click', lock);
 
   /* ---------- navigation ---------- */
   const loaders = {
@@ -168,7 +171,10 @@
   };
   function show(tab) {
     if (!loaders[tab]) tab = 'overview';
-    document.querySelectorAll('[data-tab]').forEach((a) => { if (a.getAttribute('aria-current')) a.removeAttribute('aria-current'); if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); });
+    document.querySelectorAll('[data-tab]').forEach((a) => { if (a.getAttribute('aria-current')) a.removeAttribute('aria-current'); if (a.dataset.tab === tab || (a.dataset.also || '').split(' ').includes(tab)) a.setAttribute('aria-current', 'page'); });
+    try { localStorage.setItem('nps-last-tab', tab); } catch (e) { /* ignore */ }
+    $('#tab-more').setAttribute('aria-expanded', 'false');
+    window.scrollTo(0, 0);
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
     $('#side').classList.remove('is-open');
     $('#menu-toggle').setAttribute('aria-expanded', 'false');
@@ -180,7 +186,42 @@
     const open = $('#side').classList.toggle('is-open');
     $('#menu-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
   });
+  $('#tab-more').addEventListener('click', () => {
+    const open = $('#side').classList.toggle('is-open');
+    $('#tab-more').setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  document.addEventListener('click', (e) => { if ($('#side').classList.contains('is-open') && !e.target.closest('#side, #tab-more, #menu-toggle')) { $('#side').classList.remove('is-open'); $('#tab-more').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#side').classList.remove('is-open'); });
+
+  /* <Start> JUMP TO: one box to reach any section, issue, letter, character or place (press / or tap Jump to...) */
+  const TABS = [['overview', 'Overview'], ['issues', 'Issues & letters'], ['cast', 'Characters & places'], ['notices', 'Notices'], ['paper', 'Newspaper maker'], ['letter', 'Handwritten letter maker'], ['orders', 'Shopee orders'], ['correspondents', 'Correspondents'], ['subscribers', 'Subscriptions'], ['monthly', 'Monthly run'], ['dispatch', 'Paper dispatch'], ['settings', 'Site settings']];
+  function jumpItems() {
+    const out = TABS.map(([t, l]) => ({ label: l, hint: 'section', go: () => show(t) }));
+    state.issues.forEach((i) => out.push({ label: 'Issue ' + i.issue_number + ' \u00b7 ' + (i.title || ''), hint: 'issue', go: async () => { state.issueId = i.issue_id; state.letterEdit = null; await show('issues'); } }));
+    state.letters.forEach((l) => out.push({ label: l.title || 'Untitled letter', hint: 'letter', go: async () => { state.issueId = l.issue_id; state.letterEdit = l; state.preview = false; await show('issues'); const ed = $('#letter-editor'); if (ed) ed.scrollIntoView({ block: 'start' }); } }));
+    state.characters.forEach((c) => out.push({ label: c.name, hint: 'character', go: () => show('cast') }));
+    state.locations.forEach((c) => out.push({ label: c.name, hint: 'place', go: () => show('cast') }));
+    return out;
+  }
+  function jumpPaint() {
+    const q = $('#jump-q').value.trim().toLowerCase();
+    const list = jumpItems().filter((x) => !q || x.label.toLowerCase().includes(q) || x.hint.includes(q)).slice(0, 30);
+    $('#jump-list').replaceChildren(...(list.length ? list.map((x) => el('li', {}, [el('button', { type: 'button', role: 'option', onclick: () => { $('#jump').close(); guard(x.go); } }, [el('span', { text: x.label }), el('small', { text: x.hint })])])) : [el('li', { class: 'ui-muted', text: 'Nothing found.' })]));
+  }
+  async function openJump() {
+    if ($('#desk').hidden) return;
+    $('#side').classList.remove('is-open');
+    try { if (!state.issues.length) { const d = await api('adminissues'); state.issues = d.issues; state.letters = d.letters; } if (!state.characters.length && typeof loadCastData === 'function') await loadCastData(); } catch (e) { /* the sections still work */ }
+    $('#jump-q').value = ''; jumpPaint();
+    if (!$('#jump').open) $('#jump').showModal();
+    $('#jump-q').focus();
+  }
+  $('#jump-btn').addEventListener('click', openJump);
+  $('#jump-q').addEventListener('input', jumpPaint);
+  $('#jump-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('#jump-list button'); if (b) b.click(); } });
+  $('#jump').addEventListener('click', (e) => { if (e.target === $('#jump')) $('#jump').close(); });
+  document.addEventListener('keydown', (e) => { const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable; if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); openJump(); } });
+  /* <Finish> JUMP TO */
 
   /* ---------- overview ---------- */
   async function loadOverview() {
@@ -219,7 +260,9 @@
     if (counts.queuedEmails && emailReady) cards.push(todo('Emails are queued', counts.queuedEmails + ' waiting to be sent.', 'Open the monthly run', () => show('monthly'), false));
     // <Finish> TO-DO CARDS
     $('#todo').replaceChildren(...cards);
-    $('#quick-row').replaceChildren(...QUICK.map(([k, label]) => el('button', { type: 'button', class: 'ui-btn', text: '+ ' + label, onclick: () => openNew(k) })));
+    $('#quick-row').replaceChildren(...QUICK.map(([k, label]) => el('button', { type: 'button', class: 'ui-btn', text: '+ ' + label, onclick: () => openNew(k) })),
+      el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Make newspaper', onclick: () => show('paper') }),
+      el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Handwritten letter', onclick: () => show('letter') }));
     $('#email-state').textContent = emailReady ? 'Email sending is ON.' : 'Email sending is OFF. Emails are queued but nothing is sent until an email service is set up (README \u2192 Email sending).';
   }
   function todo(title, text, button, onclick, primary, tone) {
@@ -720,7 +763,7 @@
   let productList = [];
   function productName(key) { const p = productList.find((x) => x.key === key); return p ? p.label : (key ? key.toLowerCase() : 'Not said'); }
   function monthName(m) { const d = new Date(String(m).slice(0, 7) + '-01T00:00:00'); return isNaN(d) ? m : d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); }
-  function setOrderCount(n) { const b = $('#nav-orders'); b.textContent = n || ''; b.hidden = !n; }
+  function setOrderCount(n) { const b = $('#nav-orders'); b.textContent = n || ''; b.hidden = !n; const t = $('#tab-orders'); if (t) { t.textContent = n || ''; t.hidden = !n; } }
   async function loadOrders() {
     const { orders, products } = await api('adminorders');
     productList = products;

@@ -24,7 +24,7 @@
       try {
         var r = H.render(box.value, { style: sel.value, seed: ($('letter-seed').value || '').trim() });
         H.show(d.getElementById('preview'));
-        ok = true; say(r.pages + ' A5 page' + (r.pages > 1 ? 's' : '') + '. Seed ' + r.seed + ' (type it in the Seed box to get this exact look again).');
+        ok = true; var dd = $('letter-input'); if (dd && matchMedia('(max-width: 900px)').matches) dd.open = false; say(r.pages + ' A5 page' + (r.pages > 1 ? 's' : '') + '. Seed ' + r.seed + ' (type it in the Seed box to get this exact look again).');
       } catch (e) { say('Could not make the letter: ' + e.message, true); }
     }).then(function () { return ok; });
   }

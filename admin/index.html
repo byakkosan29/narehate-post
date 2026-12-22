@@ -28,7 +28,7 @@
       <span class="ui-muted">Narehate Postal Service · staff only</span>
     </div>
     <div class="bar-actions">
-      <button type="button" id="jump-btn" class="ui-btn is-small is-quiet" hidden aria-haspopup="dialog" title="Jump to anything (press /)">Jump to&hellip;</button>
+      <button type="button" id="jump-btn" class="ui-btn is-small is-quiet" hidden aria-haspopup="dialog" title="Jump to anything (press /)"><span>Jump to&hellip;</span><kbd>/</kbd></button>
       <button type="button" id="menu-toggle" class="ui-btn is-small is-quiet menu-toggle" aria-expanded="false" aria-controls="side">Menu</button>
       <!-- <Start> STAFF ROOM BACK BUTTON (shown only when opened inside the lobby) -->
       <button type="button" id="to-lobby" class="ui-btn is-small" hidden>← Central Office</button>
@@ -74,23 +74,24 @@
 
   <div id="desk" class="desk" hidden>
     <nav id="side" class="side" aria-label="Staff Room sections">
-      <a href="#overview" data-tab="overview"><span>Overview</span></a>
+      <button type="button" id="rail-toggle" class="rail-toggle" aria-pressed="false" title="Shrink or widen the menu"><b aria-hidden="true">&#171;</b><span>Shrink menu</span></button>
+      <a href="#overview" data-tab="overview"><b class="ico" aria-hidden="true">⌂</b><span>Overview</span></a>
       <p class="side-group">Write</p>
-      <a href="#issues" data-tab="issues"><span>Issues &amp; letters</span></a>
-      <a href="#cast" data-tab="cast"><span>Characters &amp; places</span></a>
-      <a href="#notices" data-tab="notices"><span>Notices</span></a>
+      <a href="#issues" data-tab="issues"><b class="ico" aria-hidden="true">✉</b><span>Issues &amp; letters</span></a>
+      <a href="#cast" data-tab="cast"><b class="ico" aria-hidden="true">☺</b><span>Characters &amp; places</span></a>
+      <a href="#notices" data-tab="notices"><b class="ico" aria-hidden="true">⚑</b><span>Notices</span></a>
       <p class="side-group">Make &amp; print</p>
-      <a href="#paper" data-tab="paper"><span>Newspaper</span></a>
-      <a href="#letter" data-tab="letter"><span>Handwritten letter</span></a>
+      <a href="#paper" data-tab="paper"><b class="ico" aria-hidden="true">▤</b><span>Newspaper</span></a>
+      <a href="#letter" data-tab="letter"><b class="ico" aria-hidden="true">✒</b><span>Handwritten letter</span></a>
       <p class="side-group">Readers</p>
-      <a href="#orders" data-tab="orders"><span>Shopee orders</span> <span id="nav-orders" class="nav-count" hidden></span></a>
-      <a href="#correspondents" data-tab="correspondents"><span>Correspondents</span></a>
-      <a href="#subscribers" data-tab="subscribers"><span>Subscriptions</span> <span id="nav-pending" class="nav-count" hidden></span></a>
+      <a href="#orders" data-tab="orders"><b class="ico" aria-hidden="true">✦</b><span>Shopee orders</span> <span id="nav-orders" class="nav-count" hidden></span></a>
+      <a href="#correspondents" data-tab="correspondents"><b class="ico" aria-hidden="true">☻</b><span>Correspondents</span></a>
+      <a href="#subscribers" data-tab="subscribers"><b class="ico" aria-hidden="true">★</b><span>Subscriptions</span> <span id="nav-pending" class="nav-count" hidden></span></a>
       <p class="side-group">Send out</p>
-      <a href="#monthly" data-tab="monthly"><span>Monthly run</span></a>
-      <a href="#dispatch" data-tab="dispatch"><span>Paper dispatch</span></a>
+      <a href="#monthly" data-tab="monthly"><b class="ico" aria-hidden="true">◷</b><span>Monthly run</span></a>
+      <a href="#dispatch" data-tab="dispatch"><b class="ico" aria-hidden="true">➤</b><span>Paper dispatch</span></a>
       <p class="side-group">Office</p>
-      <a href="#settings" data-tab="settings"><span>Site settings</span></a>
+      <a href="#settings" data-tab="settings"><b class="ico" aria-hidden="true">⚙</b><span>Site settings</span></a>
       <button type="button" id="side-lock" class="side-lock">Lock desk</button>
     </nav>
 
@@ -100,13 +101,19 @@
       <!-- OVERVIEW -->
       <section data-panel="overview" aria-labelledby="h-overview">
         <h2 id="h-overview" class="ui-title">What needs doing</h2>
-        <div id="todo" class="todo"></div>
-        <h3 class="ui-label">Start something new</h3>
-        <div id="quick-row" class="quick-row"></div>
-        <div id="attention" class="attention" hidden></div>
-        <h3 class="ui-label">The post office in numbers</h3>
-        <dl id="counts" class="counts"></dl>
-        <p id="email-state" class="ui-muted"></p>
+        <div class="ov">
+          <div class="ov-main">
+            <div id="todo" class="todo"></div>
+            <div id="attention" class="attention" hidden></div>
+          </div>
+          <aside class="ov-side" aria-label="Shortcuts and numbers">
+            <h3 class="ui-label">Start something new</h3>
+            <div id="quick-row" class="quick-row"></div>
+            <h3 class="ui-label">The post office in numbers</h3>
+            <dl id="counts" class="counts"></dl>
+            <p id="email-state" class="ui-muted"></p>
+          </aside>
+        </div>
       </section>
 
       <!-- ISSUES & LETTERS -->
@@ -126,6 +133,7 @@
       <section data-panel="paper" aria-labelledby="h-paper" hidden>
         <h2 id="h-paper" class="ui-title">Newspaper</h2>
         <p class="ui-muted">Paste the issue&rsquo;s newspaper content (JSON). The page layout is automatic: it adds sheets when there is a lot, squeezes into one sheet when there is less, and sizes the text to fill the pages. Nothing is saved on the server.</p>
+        <div class="studio"><div class="studio-in">
         <details id="paper-input" class="fold" open><summary>Newspaper content (tap to edit)</summary>
         <label class="ui-field"><span>Newspaper content</span>
           <textarea id="paper-json" class="ui-input" rows="10" spellcheck="false" placeholder='{"meta":{...},"items":[...],"filler":[...]}'></textarea></label></details>
@@ -137,13 +145,15 @@
           <button type="button" id="paper-print-a5" class="ui-btn">Save A5 pages (PDF)</button>
         </div>
         <p id="paper-info" class="ui-muted" role="status"></p>
-        <iframe id="paper-frame" title="Newspaper preview" src="./paper/paper.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe>
+        </div>
+        <div class="studio-out"><iframe id="paper-frame" title="Newspaper preview" src="./paper/paper.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe></div></div>
       </section>
 
       <!-- HANDWRITTEN LETTER -->
       <section data-panel="letter" aria-labelledby="h-letter" hidden>
         <h2 id="h-letter" class="ui-title">Handwritten letter</h2>
         <p class="ui-muted">Paste a letter. Pick who wrote it: every character has their own handwriting, ink and paper. English and Indonesian parts split by a line with <code>* * *</code> start on a new page. Use <code>~~word~~</code> for a crossed-out word. Same text + same seed = same letter. Nothing is saved on the server.</p>
+        <div class="studio"><div class="studio-in">
         <details id="letter-input" class="fold" open><summary>Letter text (tap to edit)</summary>
         <label class="ui-field"><span>Letter text</span>
           <textarea id="letter-text" class="ui-input" rows="10" spellcheck="false" placeholder="Dear ...,&#10;&#10;..."></textarea></label></details>
@@ -155,7 +165,8 @@
           <button type="button" id="letter-print" class="ui-btn">Save A5 pages (PDF)</button>
         </div>
         <p id="letter-info" class="ui-muted" role="status"></p>
-        <iframe id="letter-frame" title="Letter preview" src="./letter/letter.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe>
+        </div>
+        <div class="studio-out"><iframe id="letter-frame" title="Letter preview" src="./letter/letter.html" style="width:100%;height:78vh;border:1px solid var(--t-rule);border-radius:6px;background:#777"></iframe></div></div>
       </section>
 
       <!-- CHARACTERS & PLACES -->
@@ -262,7 +273,7 @@
        The lock itself is on the server: every staff action needs the ADMIN_TOKEN. -->
   <!-- PHONE TAB BAR -->
   <nav id="tabbar" class="tabbar" aria-label="Main sections">
-    <a href="#overview" data-tab="overview"><b aria-hidden="true">&#9962;</b><span>Home</span></a>
+    <a href="#overview" data-tab="overview"><b aria-hidden="true">&#8962;</b><span>Home</span></a>
     <a href="#issues" data-tab="issues"><b aria-hidden="true">&#9993;</b><span>Write</span></a>
     <a href="#paper" data-tab="paper" data-also="letter"><b aria-hidden="true">&#9998;</b><span>Make</span></a>
     <a href="#orders" data-tab="orders" data-also="correspondents subscribers"><b aria-hidden="true">&#9829;</b><span>Readers</span><i id="tab-orders" class="nav-count" hidden></i></a>

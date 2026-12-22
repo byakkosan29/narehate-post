@@ -193,6 +193,15 @@
   document.addEventListener('click', (e) => { if ($('#side').classList.contains('is-open') && !e.target.closest('#side, #tab-more, #menu-toggle')) { $('#side').classList.remove('is-open'); $('#tab-more').setAttribute('aria-expanded', 'false'); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#side').classList.remove('is-open'); });
 
+  /* <Start> MENU RAIL: shrink the side menu to icons on desktop (remembered) */
+  (function () {
+    const desk = $('#desk'), btn = $('#rail-toggle');
+    const set = (on) => { desk.classList.toggle('rail', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('nps-rail', on ? '1' : '0'); } catch (e) { /* ignore */ } };
+    try { if (localStorage.getItem('nps-rail') === '1') set(true); } catch (e) { /* ignore */ }
+    btn.addEventListener('click', () => set(!desk.classList.contains('rail')));
+  })();
+  /* <Finish> MENU RAIL */
+
   /* <Start> JUMP TO: one box to reach any section, issue, letter, character or place (press / or tap Jump to...) */
   const TABS = [['overview', 'Overview'], ['issues', 'Issues & letters'], ['cast', 'Characters & places'], ['notices', 'Notices'], ['paper', 'Newspaper maker'], ['letter', 'Handwritten letter maker'], ['orders', 'Shopee orders'], ['correspondents', 'Correspondents'], ['subscribers', 'Subscriptions'], ['monthly', 'Monthly run'], ['dispatch', 'Paper dispatch'], ['settings', 'Site settings']];
   function jumpItems() {

@@ -19,7 +19,7 @@
     var okay = false;
     var go = function () {
       try {
-        var r = P.make(data);
+        var r = P.make(data, ($('paper-lang') || {}).value || undefined);
         P.show(frame.contentDocument.getElementById('preview'), mode, mode !== 'a4');
         okay = true;
         say(r.pages + ' pages = ' + r.sheets + ' A4 sheet' + (r.sheets > 1 ? 's' : '') + ', text size ' + Math.round(r.scale * 100) + '%.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), r.warnings.length > 0);

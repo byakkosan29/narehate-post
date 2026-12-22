@@ -1,10 +1,10 @@
 /* Handwritten letter look. Fonts: SIL OFL (see fonts/). */
-@font-face{font-family:"HCovered";src:url("fonts/covered-by-your-grace-latin-400-normal.woff2")}
-@font-face{font-family:"HAurore";src:url("fonts/la-belle-aurore-latin-400-normal.woff2")}
-@font-face{font-family:"HApple";src:url("fonts/homemade-apple-latin-400-normal.woff2")}
-@font-face{font-family:"HKalam";src:url("fonts/kalam-latin-400-normal.woff2")}
-@font-face{font-family:"HBeanie";src:url("fonts/reenie-beanie-latin-400-normal.woff2")}
-@font-face{font-family:"HShadows";src:url("fonts/shadows-into-light-latin-400-normal.woff2")}
+@font-face{font-family:"HMynerve";src:url("fonts/mynerve-latin-400-normal.woff2")}
+@font-face{font-family:"HDawning";src:url("fonts/dawning-of-a-new-day-latin-400-normal.woff2")}
+@font-face{font-family:"HZeyada";src:url("fonts/zeyada-latin-400-normal.woff2")}
+@font-face{font-family:"HEduSA";src:url("fonts/edu-sa-beginner-latin-400-normal.woff2")}
+@font-face{font-family:"HJustMe";src:url("fonts/just-me-again-down-here-latin-400-normal.woff2")}
+@font-face{font-family:"HCaveat";src:url("fonts/caveat-latin-400-normal.woff2")}
 @font-face{font-family:"HElite";src:url("fonts/special-elite-latin-400-normal.woff2")}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -22,3 +22,6 @@ body{background:#6f6f6f}
 .sp{display:inline-block}
 @media print{body{background:none}#preview{display:block;padding:0}.pg{box-shadow:none;margin:0}}
 @page{size:148mm 210mm;margin:0}
+
+.pg .txt{filter:url(#rough)}
+.embed body{background:transparent}.embed #preview{padding:0;gap:4mm}.embed .pg{box-shadow:0 1px 5px rgba(0,0,0,.35)}

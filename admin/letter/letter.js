@@ -8,17 +8,17 @@
      rot/dy/fs/ls = how much each word moves (deg, px, fraction, em). lr = extra per-letter wobble.
      drift = slow baseline wave (px). press = how much the ink strength changes. */
   var STYLES = {
-    laika:  { label: 'Laika Amberwood', font: 'HCovered', size: 21, lh: 31, ink: '#1c2a4d', paper: '#f6f1e4', ruled: '#b6c6d8', ruleOff: 28, m: [20, 15, 16, 19],
+    laika:  { label: 'Laika Amberwood', font: 'HMynerve', size: 21, lh: 31, ink: '#1c2a4d', paper: '#f6f1e4', ruled: '#b6c6d8', ruleOff: 28, ruleShift: 5, m: [20, 15, 16, 19],
               rot: 2.0, dy: 1.2, fs: .07, ls: .02, lr: 1.3, drift: 1.2, press: .22, indent: 9, strikes: true, fold: true },
-    anna:   { label: 'Anna', font: 'HAurore', size: 20, lh: 34, ink: '#2b2520', paper: '#f7f2e6', ruled: null, m: [22, 17, 18, 19],
+    anna:   { label: 'Anna', font: 'HDawning', size: 25, lh: 34, ink: '#2b2520', paper: '#f7f2e6', ruled: null, m: [22, 17, 18, 19],
               rot: .7, dy: .7, fs: .025, ls: .008, lr: .5, drift: 1.2, press: .1, indent: 16, strikes: false, fold: true },
-    pell:   { label: 'Mrs. Pell (Bu Pell)', font: 'HApple', size: 15.5, lh: 36, ink: '#3b2d62', paper: '#f1e6c9', ruled: null, m: [22, 16, 18, 20],
+    pell:   { label: 'Mrs. Pell (Bu Pell)', font: 'HZeyada', size: 25, lh: 34, ink: '#3b2d62', paper: '#f1e6c9', ruled: null, m: [22, 16, 18, 20],
               rot: 2.6, dy: 2.4, fs: .06, ls: .03, lr: 1.6, drift: 3.4, press: .3, indent: 20, strikes: true, fold: true },
-    clerk:  { label: 'Postal clerk (petugas pos)', font: 'HKalam', size: 17, lh: 29, ink: '#213c8f', paper: '#eceee9', ruled: '#c5cbd6', ruleOff: 22, m: [20, 14, 14, 18],
+    clerk:  { label: 'Postal clerk (petugas pos)', font: 'HEduSA', size: 19, lh: 29, ink: '#213c8f', paper: '#eceee9', ruled: '#c5cbd6', ruleOff: 22, ruleShift: 6, m: [20, 14, 14, 18],
               rot: 1.0, dy: 1.0, fs: .04, ls: .012, lr: .8, drift: 1.4, press: .16, indent: 0, strikes: true, fold: false },
-    tomas:  { label: 'Tomas (pencil)', font: 'HBeanie', size: 27, lh: 28, ink: '#4a4a4d', paper: '#f5f0e4', ruled: null, m: [18, 14, 14, 16],
+    tomas:  { label: 'Tomas (pencil)', font: 'HJustMe', size: 22, lh: 28, ink: '#4a4a4d', paper: '#f5f0e4', ruled: null, m: [18, 14, 14, 16],
               rot: 2.2, dy: 1.8, fs: .09, ls: .03, lr: 1.2, drift: 2.0, press: .35, indent: 10, strikes: true, fold: false },
-    quick:  { label: 'Quick hand (marker)', font: 'HShadows', size: 21, lh: 30, ink: '#161616', paper: '#f4f1ea', ruled: null, m: [18, 14, 14, 16],
+    quick:  { label: 'Quick hand (marker)', font: 'HCaveat', size: 24, lh: 30, ink: '#161616', paper: '#f4f1ea', ruled: null, m: [18, 14, 14, 16],
               rot: 1.6, dy: 1.4, fs: .06, ls: .02, lr: 1.0, drift: 2.0, press: .2, indent: 10, strikes: true, fold: false },
     nps:    { label: 'NPS (typed)', font: 'HElite', size: 14.5, lh: 22, ink: '#232120', paper: '#f1ebdb', ruled: null, m: [22, 17, 18, 19],
               rot: .35, dy: .35, fs: .01, ls: .004, lr: .3, drift: .4, press: .4, indent: 0, strikes: false, fold: true, typed: true }
@@ -50,6 +50,7 @@
       var off = st.ruleOff || Math.round(st.lh * .82);
       txt.style.backgroundImage = 'linear-gradient(to bottom, transparent ' + off + 'px, ' + st.ruled + ' ' + off + 'px, ' + st.ruled + ' ' + (off + 1) + 'px, transparent ' + (off + 1) + 'px)';
       txt.style.backgroundSize = '100% ' + st.lh + 'px';
+      txt.style.backgroundPosition = '0 ' + (st.ruleShift || 0) + 'px';
       // keep the ruling aligned with the page, not with the text box
     }
     pg.appendChild(txt);
@@ -122,7 +123,7 @@
       var tk = toks[i], nodes = [], t = pg._txt;
       if (tk.t === 'par') {
         if (atTop) { i++; continue; }
-        var gap = el('span', 'pbreak'); gap.style.height = Math.round(st.lh * .55) + 'px'; nodes.push(gap);
+        var gap = el('span', 'pbreak'); gap.style.height = Math.round(st.ruled ? st.lh : st.lh * .55) + 'px'; nodes.push(gap);
         first = true;
       } else if (tk.t === 'br') {
         if (atTop) { i++; continue; }
@@ -169,7 +170,7 @@
   /* Embedding: <iframe src="letter.html?embed=1">; parent posts {hand:true, text, style, seed}. */
   window.addEventListener('message', function (ev) {
     var m = ev.data; if (!m || !m.hand) return;
-    var fam = ['HCovered','HAurore','HApple','HKalam','HBeanie','HShadows','HElite'];
+    var fam = ['HMynerve','HDawning','HZeyada','HEduSA','HJustMe','HCaveat','HElite'];
     Promise.all(fam.map(function (f) { return document.fonts.load('20px ' + f, 'Abc'); })).then(function () {
       var info = render(m.text || '', { style: m.style, seed: m.seed });
       show(document.getElementById('preview'));

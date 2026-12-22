@@ -7,7 +7,7 @@
   if (!box || !frame) return;
   try { box.value = localStorage.getItem(KEY) || ''; } catch (e) {}
   box.addEventListener('input', function () { try { localStorage.setItem(KEY, box.value); } catch (e) {} });
-  var FAM = ['HCovered', 'HAurore', 'HApple', 'HKalam', 'HBeanie', 'HShadows', 'HElite'];
+  var FAM = ['HMynerve', 'HDawning', 'HZeyada', 'HEduSA', 'HJustMe', 'HCaveat', 'HElite'];
   function api() { return frame.contentWindow && frame.contentWindow.Hand; }
   function say(t, bad) { info.textContent = t; info.style.color = bad ? '#e08a7a' : ''; }
   function fill() {

@@ -10,7 +10,7 @@
  /* Standalone test: letter.html?src=file.txt&style=laika&seed=1 */
  (function () {
    var q = new URLSearchParams(location.search), src = q.get('src'); if (!src) return;
-   var fam = ['HCovered','HAurore','HApple','HKalam','HBeanie','HShadows','HElite'];
+   var fam = ['HMynerve','HDawning','HZeyada','HEduSA','HJustMe','HCaveat','HElite'];
    Promise.all(fam.map(function (f) { return document.fonts.load('20px ' + f, 'Abc'); })).then(function () { return fetch(src); })
      .then(function (r) { return r.text(); })
      .then(function (t) { var info = Hand.render(t, { style: q.get('style') || 'laika', seed: q.get('seed') || '' }); Hand.show(document.getElementById('preview')); document.title = 'READY ' + JSON.stringify(info); });

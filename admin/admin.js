@@ -380,6 +380,36 @@
     return el('ol', { class: 'steps', 'aria-label': 'Steps for this issue' }, labels.map((l, i) =>
       el('li', { class: (done[i] ? 'is-done ' : '') + (i === current ? 'is-current' : ''), 'aria-current': i === current ? 'step' : null }, [el('span', { class: 'step-n', text: done[i] ? '\u2713' : String(i + 1) }), l])));
   }
+  // <Start> HANDWRITING PREVIEW: shows a letter as handwriting, one style per character (maker lives in ./letter/)
+  const HAND_LABELS = { laika: 'Laika', anna: 'Anna', pell: 'Mrs. Pell', clerk: 'Postal clerk', tomas: 'Tomas', quick: 'Quick hand', nps: 'NPS (typed)' };
+  function handFor(ch) {
+    const key = 'nps-hand:' + (ch ? ch.character_id : 'none');
+    try { const saved = localStorage.getItem(key); if (saved && HAND_LABELS[saved]) return { key, style: saved }; } catch (e) {}
+    const n = ((ch && (ch.name + ' ' + (ch.role || ''))) || '').toLowerCase();
+    const guess = /laika/.test(n) ? 'laika' : /anna/.test(n) ? 'anna' : /pell/.test(n) ? 'pell' : /tomas/.test(n) ? 'tomas'
+      : /clerk|petugas|post office/.test(n) ? 'clerk' : /nps|postal service/.test(n) ? 'nps' : 'quick';
+    return { key, style: guess };
+  }
+  let handId = 0;
+  function handFrame(text, style) {
+    const id = 'hand' + (++handId);
+    const f = el('iframe', { title: 'Handwritten letter', class: 'hand-frame', src: './letter/letter.html?embed=1', style: 'width:100%;height:80vh;border:0;background:transparent;display:block' });
+    const onMsg = (ev) => { const d = ev.data; if (d && d.handDone && d.id === id) { f.style.height = Math.max(300, d.height + 8) + 'px'; } };
+    window.addEventListener('message', onMsg);
+    const send = () => f.contentWindow && f.contentWindow.postMessage({ hand: true, id, text: text || '(no text yet)', style }, '*');
+    f.addEventListener('load', () => setTimeout(send, 50));
+    return f;
+  }
+  function handBlock(ch, text, repaint) {
+    const h = handFor(ch);
+    const sel = el('select', { class: 'ui-input', style: 'width:auto', 'aria-label': 'Handwriting', onchange: (e) => { try { localStorage.setItem(h.key, e.target.value); } catch (x) {} repaint(); } },
+      Object.keys(HAND_LABELS).map((k) => el('option', { value: k, text: HAND_LABELS[k], selected: k === h.style })));
+    return el('div', { class: 'hand-block' }, [
+      el('p', { class: 'ui-hint', style: 'display:flex;gap:.6rem;align-items:center;flex-wrap:wrap' }, [el('span', { text: 'Handwriting for ' + (ch ? ch.name : 'this letter') + ':' }), sel]),
+      handFrame(text, h.style)]);
+  }
+  // <End> HANDWRITING PREVIEW
+
   function letterPreview(issue, letter) {
     const ch = state.characters.find((c) => c.character_id === letter.character_id);
     const lo = state.locations.find((x) => x.location_id === letter.location_id);
@@ -388,7 +418,7 @@
       el('h4', { text: letter.title || 'Untitled letter' }),
       (ch || lo) ? el('p', { class: 'from', text: (ch ? 'From ' + ch.name : '') + (ch && lo ? ' \u00b7 ' : '') + (lo ? lo.name : '') }) : null,
       el('hr', { class: 'ui-rule is-ornate' }),
-      el('div', { class: 'body', text: letter.body || '(no text yet)' })
+      handBlock(ch, letter.body, renderIssues)
     ]);
   }
   function publishPanel(issue) {
@@ -547,9 +577,9 @@
           el('h4', { text: draft.title || 'Untitled letter' }),
           from.length ? el('p', { class: 'from', text: (ch ? 'From ' + from[0] : '') + (ch && lo ? ' · ' : '') + (lo ? lo.name : '') }) : null,
           el('hr', { class: 'ui-rule is-ornate' }),
-          el('div', { class: 'body', text: draft.body || '(This letter has no text yet.)' })
+          handBlock(ch, draft.body, paint)
         ]));
-        kids.push(el('p', { class: 'ui-hint wide', text: 'This is how readers see it in My Mail.' }));
+        kids.push(el('p', { class: 'ui-hint wide', text: 'This is the handwritten letter that goes in the envelope. Readers also see the typed text in My Mail.' }));
       } else {
         kids.push(field('Title', titleInput, true), field('Type', typeSel), field('Status', statusSel), field('Written by', charSel), field('Written from', locSel),
           el('div', { class: 'wide cast-add' }, [addPerson('character', persist, paint), addPerson('location', persist, paint)]),

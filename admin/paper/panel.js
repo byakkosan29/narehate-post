@@ -21,7 +21,7 @@
       try {
         var r = P.make(data, ($('paper-lang') || {}).value || undefined);
         P.show(frame.contentDocument.getElementById('preview'), mode, mode !== 'a4');
-        okay = true;
+        okay = true; var dd = $('paper-input'); if (dd && matchMedia('(max-width: 900px)').matches) dd.open = false;
         say(r.pages + ' pages = ' + r.sheets + ' A4 sheet' + (r.sheets > 1 ? 's' : '') + ', text size ' + Math.round(r.scale * 100) + '%.' + (r.warnings.length ? ' ' + r.warnings.join(' ') : ''), r.warnings.length > 0);
       } catch (e) { say('Could not make the paper: ' + e.message, true); }
     };

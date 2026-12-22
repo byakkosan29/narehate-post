@@ -316,8 +316,24 @@
     return pages;
   }
 
-  function make(input) {
+  /* Any text field may be {"en": "...", "id": "..."}. The chosen language is picked here, before layout. */
+  function resolve(v, lang) {
+    if (Array.isArray(v)) return v.map(function (x) { return resolve(x, lang); });
+    if (v && typeof v === 'object') {
+      var ks = Object.keys(v);
+      if (ks.length && ks.every(function (k) { return k === 'en' || k === 'id'; })) {
+        var pick = v[lang] != null ? v[lang] : (v.en != null ? v.en : v.id);
+        return resolve(pick, lang);
+      }
+      var o = {}; ks.forEach(function (k) { o[k] = resolve(v[k], lang); }); return o;
+    }
+    return v;
+  }
+  function make(input, langPick) {
     var data = typeof input === 'string' ? JSON.parse(input) : input;
+    var want = langPick || (data && data.options && data.options.lang) || (data && data.meta && data.meta.lang) || 'en';
+    data = resolve(data, want);
+    data.meta = data.meta || {}; data.meta.lang = want;
     if (!data || !Array.isArray(data.items)) throw new Error('Isi harus punya "items" (daftar blok).');
     var opt = {}; for (var k in DEFAULTS) opt[k] = (data.options && data.options[k] != null) ? data.options[k] : DEFAULTS[k];
     var meta = data.meta || {}; meta.lang = meta.lang || 'en';

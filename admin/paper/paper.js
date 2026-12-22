@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var MASTHEAD = { title: 'The Narehate Gazette', tagline: 'Carried by the Narehate Postal Service' };
-  var DEFAULTS = { minScale: 0.84, maxScale: 1.3, pattern: [3, 3, 2, 3], pages: 0, maxPages: 24 };
+  var DEFAULTS = { minScale: 0.84, maxScale: 1.3, layouts: ['three', 'mainside', 'band', 'sidemain', 'tiles', 'two', 'footerband'], pages: 0, maxPages: 24 };
   var state = { pages: [], info: null, data: null };
 
   function stageEl() {
@@ -197,18 +197,41 @@
     if (meta.weather) inlInto(m.appendChild(h('div', 'mast-weather')), meta.weather, meta.lang);
     return m;
   }
-  function newPage(i, cols, meta, leadHead) {
+  /* Page layouts. Each row is a share of the page height; each cell is a column group (c = number of columns).
+     Text and items flow cell by cell, row by row. */
+  var LAYOUTS = {
+    one:        [{ h: 1, cells: [{ c: 1 }] }],
+    three:      [{ h: 1, cells: [{ c: 3 }] }],
+    two:        [{ h: 1, cells: [{ c: 2 }] }],
+    mainside:   [{ h: 1, cells: [{ w: '2fr', c: 1 }, { w: '1fr', c: 1 }] }],
+    sidemain:   [{ h: 1, cells: [{ w: '1fr', c: 1 }, { w: '2fr', c: 1 }] }],
+    band:       [{ h: 36, cells: [{ c: 2 }] }, { h: 64, cells: [{ c: 3 }] }],
+    footerband: [{ h: 66, cells: [{ c: 3 }] }, { h: 34, cells: [{ c: 2 }] }],
+    tiles:      [{ h: 50, cells: [{ w: '2fr', c: 1 }, { w: '1fr', c: 1 }] }, { h: 50, cells: [{ c: 2 }] }]
+  };
+  function newPage(i, layout, meta, leadHead) {
     var p = h('section', 'page');
     if (i === 0) { p.appendChild(masthead(meta)); if (leadHead) p.appendChild(leadHead); }
     else {
       var r = p.appendChild(h('header', 'runhead'));
       r.appendChild(h('span', 't', MASTHEAD.title)); r.appendChild(h('span', '', 'Dispatch ' + (meta.dispatch || meta.issue || '')));
     }
-    var flow = p.appendChild(h('div', 'flow c' + cols));
+    var zones = p.appendChild(h('div', 'zones')), cells = [];
+    (LAYOUTS[layout] || LAYOUTS.three).forEach(function (row) {
+      var rEl = zones.appendChild(h('div', 'zrow'));
+      rEl.style.flex = row.h + ' 1 0';
+      rEl.style.gridTemplateColumns = row.cells.map(function (c) { return c.w || '1fr'; }).join(' ');
+      row.cells.forEach(function (c) {
+        var z = rEl.appendChild(h('div', 'zcell'));
+        var flow = z.appendChild(h('div', 'flow c' + c.c));
+        cells.push({ flow: flow });
+      });
+    });
     var f = p.appendChild(h('footer', 'folio'));
     f.appendChild(h('span', '', MASTHEAD.tagline)); f.appendChild(h('span', 'pn', ''));
-    return { el: p, flow: flow };
+    return { el: p, cells: cells, layout: layout };
   }
+  function pageEmpty(pg) { return pg.cells.every(function (c) { return !c.flow.firstChild; }); }
   function overflows(flow) { return flow.scrollWidth > flow.clientWidth + 1; }
 
   /* try to put a part of a splittable item on the page: largest word count that still fits */
@@ -248,48 +271,49 @@
       queue.unshift({ o: { type: 'text', paras: L.paras || [], total: L.total || 0, lang: L.lang, align: L.align, dropcap: true, _lead: true }, s: 0 });
       if (!(L.total > 0)) queue.shift();
     }
-    function place(pg, q) {          // try to add a whole atomic/remaining item; returns true if it fit
-      var el = render(q.o, q.s, q.o.total); pg.flow.appendChild(el);
-      if (!overflows(pg.flow)) return true;
-      pg.flow.removeChild(el); return false;
+    function place(cell, q) {          // try to add a whole atomic/remaining item; returns true if it fit
+      var el = render(q.o, q.s, q.o.total); cell.flow.appendChild(el);
+      if (!overflows(cell.flow)) return true;
+      cell.flow.removeChild(el); return false;
     }
-    function backfill(pg, list, from) {
+    function backfill(cell, list, from) {
       for (var j = from; j < list.length; j++) {
         if (SPLIT[list[j].o.type] || list[j].o.type === 'lead') continue;
-        if (place(pg, list[j])) { list.splice(j, 1); j--; }
+        if (place(cell, list[j])) { list.splice(j, 1); j--; }
       }
-      // still room: pull a later story forward and let it continue on the next page
+      // still room: pull a later story forward and let it continue in the next cell or page
       for (var k = from; k < list.length; k++) {
         var q = list[k];
         if (q.o.type !== 'story' && q.o.type !== 'text') continue;
-        var n = splitFit(q.o, q.s, pg.flow);
-        if (n > 0) { pg.flow.appendChild(render(q.o, q.s, q.s + n)); q.s += n; break; }
+        var n = splitFit(q.o, q.s, cell.flow);
+        if (n > 0) { cell.flow.appendChild(render(q.o, q.s, q.s + n)); q.s += n; break; }
       }
     }
-    var guard = 0;
-    function fillPage(pg, list, allowBackfill) {
+    function fillCell(cell, list) {
       while (list.length) {
         var q = list[0];
-        if (place(pg, q)) { list.shift(); continue; }
+        if (place(cell, q)) { list.shift(); continue; }
         if (SPLIT[q.o.type]) {
-          var n = splitFit(q.o, q.s, pg.flow);
-          if (n > 0) { pg.flow.appendChild(render(q.o, q.s, q.s + n)); q.s += n; }
-        } else if (!pg.flow.firstChild) {
-          pg.flow.appendChild(render(q.o, 0)); list.shift();
-          warn.push('Satu blok terlalu besar untuk halaman (' + q.o.type + ').'); continue;
+          var n = splitFit(q.o, q.s, cell.flow);
+          if (n > 0) { cell.flow.appendChild(render(q.o, q.s, q.s + n)); q.s += n; }
         }
-        if (allowBackfill) backfill(pg, list, SPLIT[q.o.type] && q.s > 0 ? 1 : 1);
+        backfill(cell, list, 1);
         return;
       }
     }
-    var i = 0;
+    function fillPage(pg, list) {
+      for (var c = 0; c < pg.cells.length && list.length; c++) fillCell(pg.cells[c], list);
+    }
+    var guard = 0, i = 0;
+    function layoutFor(n) { return opt.layouts[n % opt.layouts.length]; }
     while (queue.length && i < opt.maxPages && guard++ < 200) {
-      var pg = newPage(i, opt.pattern[i % opt.pattern.length], meta, i === 0 ? leadHead : null);
+      var pg = newPage(i, layoutFor(i), meta, i === 0 ? leadHead : null);
       stage.appendChild(pg.el); pages.push(pg);
       var before = queue.length + '/' + queue[0].s;
-      fillPage(pg, queue, true);
-      if (!pg.flow.firstChild && queue.length && (queue.length + '/' + queue[0].s) === before) {
-        warn.push('Ada blok yang tidak bisa ditempatkan: ' + queue[0].o.type); queue.shift();
+      fillPage(pg, queue);
+      if (pageEmpty(pg) && queue.length && (queue.length + '/' + queue[0].s) === before) {
+        pg.cells[0].flow.appendChild(render(queue[0].o, 0)); queue.shift();
+        warn.push('Satu blok terlalu besar untuk kolomnya.');
       }
       i++;
     }
@@ -298,14 +322,15 @@
     // extra pages up to the sheet target: filler first, then a closing page
     if (targetPages) {
       // top up the last content page with filler
-      if (pages.length) fillPage(pages[pages.length - 1], filler, true);
+      if (pages.length) fillPage(pages[pages.length - 1], filler);
       while (pages.length < targetPages) {
-        var pg2 = newPage(pages.length, opt.pattern[pages.length % opt.pattern.length], meta, null);
+        var n2 = pages.length, pg2 = newPage(n2, layoutFor(n2), meta, null);
         stage.appendChild(pg2.el); pages.push(pg2);
-        if (filler.length) fillPage(pg2, filler, true);
-        if (!pg2.flow.firstChild) {
-          pg2.flow.className = 'flow c1';
-          var end = pg2.flow.appendChild(h('div', 'endpage'));
+        if (filler.length) fillPage(pg2, filler);
+        if (pageEmpty(pg2)) {
+          stage.removeChild(pg2.el);
+          pg2 = newPage(n2, 'one', meta, null); stage.appendChild(pg2.el); pages[n2] = pg2;
+          var end = pg2.cells[0].flow.appendChild(h('div', 'endpage'));
           end.appendChild(h('div', 'orn')).appendChild(document.createElement('i'));
           end.appendChild(h('p', '', meta.lang === 'id' ? 'Halaman ini sengaja dikosongkan.' : 'This page is left open for the next post.'));
           warn.push('Halaman ' + pages.length + ' hampir kosong. Tambahkan isi atau "filler".');

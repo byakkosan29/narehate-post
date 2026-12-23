@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * Careful: subscriptions start PENDING and only ACTIVE ones receive letters. Postal addresses are personal data of subscribers.
+ * Used by: functions/api/[[path]].js (member and admin actions).
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/_lib/correspondence.js

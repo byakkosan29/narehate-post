@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * Careful: email sending stays OFF until EMAIL_SENDING_ENABLED is "true" and RESEND_API_KEY and EMAIL_FROM are set in Cloudflare.
+ * The API key is a secret and must never appear in code. To change email service, change sendEmail() only.
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/_lib/mail.js

@@ -1,3 +1,8 @@
+/*
+ * FILE NOTE
+ * Used by: every other file in functions/. APP holds the name, version and the session length (1 hour).
+ * Careful: safeEqual compares secrets in constant time; keep using it for tokens.
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/_lib/util.js

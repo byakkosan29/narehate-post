@@ -1,3 +1,8 @@
+-- FILE NOTE
+-- Careful: the code copy is functions/_lib/schema.js. Change both together. Apply with: npx wrangler d1 migrations apply narehate-db --remote
+-- Narehate Postal Service — D1 schema v1
+-- Mirrors the sheets of the old "Narehate DB" spreadsheet.
+-- Apply with: npx wrangler d1 migrations apply narehate-db --remote
 -- Narehate Postal Service — D1 schema v1
 -- Mirrors the sheets of the old "Narehate DB" spreadsheet.
 -- Apply with: npx wrangler d1 migrations apply narehate-db --remote

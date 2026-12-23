@@ -1,3 +1,7 @@
+/*
+ * FILE NOTE
+ * Careful: shows the reader's mail, subscription and dispatch. It relies on the session that app.js keeps in localStorage; do not change the storage key names.
+ */
 /* =========================================================
    NAREHATE POSTAL SERVICE
    rooms/teller/teller.js

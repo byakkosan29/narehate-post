@@ -121,11 +121,11 @@ async function route(request, env, pathAction) {
   const action = String(pathAction || payload.action || '').trim().toLowerCase();
   if (!action) throw new ApiError('API action is required.');
 
-  if (PUBLIC[action]) return PUBLIC[action](env, payload);
+  if (Object.hasOwn(PUBLIC, action)) return PUBLIC[action](env, payload);
   if (request.method !== 'POST') throw new ApiError('Use POST for this action.', 405);
-  if (AUTH[action]) return AUTH[action](env, payload);
-  if (MEMBER[action]) return MEMBER[action](env, await requireUser(env, payload), payload);
-  if (ADMIN[action]) {
+  if (Object.hasOwn(AUTH, action)) return AUTH[action](env, payload);
+  if (Object.hasOwn(MEMBER, action)) return MEMBER[action](env, await requireUser(env, payload), payload);
+  if (Object.hasOwn(ADMIN, action)) {
     checkAdmin(env, request, payload);
     return ADMIN[action](env, payload);
   }

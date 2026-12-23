@@ -233,6 +233,7 @@
         const entry = mail.filter(function (m) { return String(m.archive_id) === String(id); })[0];
         // <Start> SEALED LETTERS: the copy opens once the paper letter has reached the reader
         if (letter.sealed) {
+          const shipped = ['DISPATCHED', 'IN_TRANSIT', 'DELIVERED'].indexOf(entry && entry.parcel_status) >= 0;
           const arrived = el('button', { type: 'button', class: 'ui-btn is-primary', text: 'My letter arrived', onclick: async function () {
             arrived.setAttribute('aria-busy', 'true');
             try { await api('letterarrived', { issueId: letter.issue_id }); toast('Welcome home, letter. Your copy is open.'); mailCache = null; wantedLetter = id; showMail().catch(showError); }
@@ -245,9 +246,11 @@
             el('h4', { class: 'letter-title', text: letter.title || 'A sealed letter' }),
             el('div', { class: 'wax', 'aria-hidden': 'true' }),
             el('p', { class: 'sealed-text', text: 'This letter is travelling to you by post. Its copy here stays sealed until the paper letter reaches your door, so you read it first in your hands.' }),
-            el('p', { class: 'ui-muted', text: 'It opens by itself a little while after it is shipped, or as soon as you tell us it has arrived.' }),
-            el('div', { class: 'letter-nav' }, [arrived])
-          ]);
+            el('p', { class: 'ui-muted', text: shipped
+              ? 'It opens by itself a little while after it is shipped, or as soon as you tell us it has arrived.'
+              : 'The parcel has not left the post office yet. Once it is shipped, you can tell us when it arrives.' }),
+            shipped ? el('div', { class: 'letter-nav' }, [arrived]) : null
+          ].filter(Boolean));
           return;
         }
         // <Finish> SEALED LETTERS
@@ -478,7 +481,44 @@
       textField('New password', 'newPassword', '', { wide: true, ac: 'new-password', type: 'password' })
     ], 'passwordchange', function (d) { return { currentPassword: d.currentPassword, newPassword: d.newPassword }; }, 'Your password is changed.');
 
-    mount(el('div', { class: 'pane', tabindex: '-1' }, [el('div', { class: 'details' }, [me, el('div', { class: 'details-secure' }, [emailForm, passForm])])]));
+    mount(el('div', { class: 'pane', tabindex: '-1' }, [el('div', { class: 'details' }, [me, el('div', { class: 'details-secure' }, [emailForm, passForm, yourData()])])]));
+  }
+  // The reader's own data: take a copy, or close the account for good.
+  function yourData() {
+    const msg = el('p', { class: 'ui-error', hidden: true, role: 'alert' });
+    const password = el('input', { class: 'ui-input', type: 'password', name: 'currentPassword', autocomplete: 'current-password' });
+    const word = el('input', { class: 'ui-input', name: 'confirm', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+    const form = el('form', { class: 'plan-form', novalidate: true }, [
+      el('fieldset', {}, [el('legend', { class: 'ui-label', text: 'Close my account' }),
+        el('p', { class: 'ui-muted', style: 'margin:0', text: 'This removes your details, letters and bookings. It cannot be undone, and booked months are not refunded here.' }),
+        el('div', { class: 'plan-address' }, [
+          el('label', { class: 'ui-field wide' }, [el('span', { text: 'Current password (leave empty if you use Google)' }), password]),
+          el('label', { class: 'ui-field wide' }, [el('span', { text: 'Type DELETE to confirm' }), word])
+        ])]),
+      msg,
+      el('div', { class: 'plan-actions' }, [el('button', { type: 'submit', class: 'ui-btn', text: 'Delete my account' })])
+    ]);
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      msg.hidden = true;
+      const button = form.querySelector('button[type="submit"]');
+      button.setAttribute('aria-busy', 'true');
+      try {
+        await api('accountdelete', { currentPassword: password.value, confirm: word.value.trim().toUpperCase() });
+        localStorage.removeItem('NAREHATE_SESSION');
+        window.top.location.href = '/';
+      } catch (error) { msg.textContent = error.message; msg.hidden = false; button.removeAttribute('aria-busy'); }
+    });
+    const copy = el('button', { type: 'button', class: 'ui-btn is-small', text: 'Download a copy of my data', onclick: async function () {
+      try {
+        const data = await api('mydata');
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        const link = el('a', { href: url, download: 'narehate-my-data.json' });
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      } catch (error) { toast(error.message, true); }
+    } });
+    return el('div', { class: 'your-data' }, [copy, form]);
   }
   // <Finish> READER DETAILS
 
@@ -498,8 +538,8 @@
     if (!result.dispatches.length) {
       mount(el('div', { class: 'pane', tabindex: '-1' }, [
         empty('parcel', 'No paper letters on their way',
-          'If you choose delivery by post, each issue is packed here and you can follow it until it reaches your door.',
-          el('button', { type: 'button', class: 'ui-btn is-small', text: 'Choose delivery', onclick: function () { open('subscription'); } }))
+          'Each issue you have booked is packed here, and you can follow it until it reaches your door.',
+          el('button', { type: 'button', class: 'ui-btn is-small', text: 'Open Subscription', onclick: function () { open('subscription'); } }))
       ]));
       return;
     }

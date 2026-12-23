@@ -847,3 +847,10 @@ a.room-link:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3
 .map-pin { color: #e2c48c; font-size: 1.3rem; line-height: 1.2; }
 .museum-item img, .museum-noimg { flex: none; width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: rgba(226, 196, 140, 0.12); display: grid; place-items: center; font-size: 1.6rem; color: #e2c48c; }
 /* <Finish> MAP ROOM + MUSEUM */
+
+/* <Start> PHONE: keep the Notice Board heading clear of the room title */
+@media (max-width: 760px) {
+  .room-stage.is-top { top: calc(env(safe-area-inset-top, 0px) + 136px); }
+  .notice-board.has-next { top: 384px; bottom: 124px; max-height: none; transform: translateX(-50%); align-content: flex-start; padding-top: 14px; }
+}
+/* <Finish> PHONE: Notice Board */

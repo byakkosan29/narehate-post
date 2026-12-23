@@ -162,7 +162,10 @@
     }, event.submitter);
   });
   $('#claim-btn').addEventListener('click', () => guard(async () => {
-    await api('staffclaim');
+    const ownerKey = $('#claim-key').value.trim();
+    if (!ownerKey) { unlockError('Type the owner key first.'); $('#claim-key').focus(); return; }
+    await api('staffclaim', { ownerKey });
+    $('#claim-key').value = '';
     $('#claim-box').hidden = true;
     await unlock();
   }, $('#claim-btn')));
@@ -434,7 +437,7 @@
     const done = [true, r.own.length > 0, r.ok, issue.status === 'PUBLISHED' && !r.drafts];
     const labels = ['Details', 'Letters', 'Check', 'Publish'];
     const current = done.indexOf(false);
-    return el('ol', { class: 'steps', 'aria-label': 'Steps for this issue' }, labels.map((l, i) =>
+    return el('ol', { class: 'strip', 'aria-label': 'Steps for this issue' }, labels.map((l, i) =>
       el('li', { class: (done[i] ? 'is-done ' : '') + (i === current ? 'is-current' : ''), 'aria-current': i === current ? 'step' : null }, [el('span', { class: 'step-n', text: done[i] ? '\u2713' : String(i + 1) }), l])));
   }
   // <Start> HANDWRITING PREVIEW: shows a letter as handwriting, one style per character (maker lives in ./letter/)
@@ -897,6 +900,7 @@
           el('p', { class: 'ui-muted', text: 'Sent ' + short(o.created_at) + (o.decided_at ? ' · decided ' + short(o.decided_at) : '') })]);
       }
       const product = select('product', products.map((p) => [p.key, p.label + ' (' + p.months + (p.months === 1 ? ' issue' : ' issues') + ')']), o.product || '', o.product ? null : 'What did they buy?');
+      product.setAttribute('aria-label', 'What was bought on Shopee');
       const note = input('note', '', { placeholder: 'Note for the reader (optional)', 'aria-label': 'Note for the reader' });
       const decide = (decision) => async (e) => {
         const button = e.currentTarget;
@@ -1001,6 +1005,7 @@
     $('#send-queued').disabled = !overview.emailReady;
     $('#send-note').textContent = overview.emailReady ? 'Sends queued emails in batches of 25. Press again for the next batch.' : 'Email sending is OFF, so this step is disabled. Set up an email service first (README → Email sending). Preparing an issue still works.';
     const { outbox } = await api('adminoutbox');
+    $('#retry-failed').hidden = !overview.emailReady || !outbox.some((o) => o.status === 'FAILED');
     $('#outbox-list').replaceChildren(table(['To', 'Subject', 'Status', 'Queued', 'Sent'], outbox.map((o) => [o.to_email, o.subject, el('span', {}, [seal(o.status), o.error ? ' ' + o.error : '']), short(o.created_at), short(o.sent_at)]), 'The outbox is empty.'));
   }
   function paintReadiness() {
@@ -1030,6 +1035,11 @@
   $('#send-queued').addEventListener('click', async (event) => {
     if (!(await confirmDialog('Send the queued emails?', 'This emails real subscribers, up to 25 at a time.', 'Send now'))) return;
     guard(async () => { const r = await api('adminsendqueued', { limit: 25 }); flash(`Sent ${r.sent}, failed ${r.failed}. Press again for the next batch.`); await loadMonthly(); }, event.currentTarget);
+  });
+
+  $('#retry-failed').addEventListener('click', async (event) => {
+    if (!(await confirmDialog('Retry the failed emails?', 'They go back in the queue and up to 25 are sent now.', 'Retry'))) return;
+    guard(async () => { const r = await api('adminsendqueued', { limit: 25, retryFailed: true }); flash(`Sent ${r.sent}, failed ${r.failed}, ${r.remaining} still queued.`); await loadMonthly(); }, event.currentTarget);
   });
 
   /* ---------- paper dispatch ---------- */

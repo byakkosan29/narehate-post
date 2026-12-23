@@ -311,3 +311,11 @@ body.ledger-open .clerk-notes { display: none; }
 .profile-meter .meter > span { display: block; height: 100%; background: var(--ui-gold); border-radius: 3px; }
 @media (max-width: 560px) { .clerk-notes { padding: 8px 12px; margin-top: 8px; gap: 6px; } .clerk-note p { font-size: 15px; line-height: 1.4; } .clerk-note + .clerk-note { display: none; } .clerk-note-actions .ui-btn { min-height: 36px; } }
 /* <Finish> READER SYSTEM */
+
+/* <Start> PHONE: the counter scrolls between the room title and the footer links, never under them */
+@media (max-width: 700px) {
+  body .teller-content { top: 104px; bottom: 120px; max-height: none; transform: translateX(-50%); animation: teller-arrival-phone 0.7s ease-out both; }
+  body.ledger-open .teller-content { transform: translateX(-50%); }
+}
+@keyframes teller-arrival-phone { from { opacity: 0; } to { opacity: 1; } }
+/* <Finish> PHONE: counter */

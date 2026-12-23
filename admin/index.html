@@ -66,6 +66,8 @@
       <button type="submit" class="ui-btn is-primary">Sign in</button>
       <div id="claim-box" hidden>
         <p class="ui-muted">Nobody is staff yet. As the first one in, you can make this account the Staff Room keeper. This works only once.</p>
+        <label class="ui-field"><span>Owner key (the ADMIN_TOKEN set in Cloudflare)</span>
+          <input id="claim-key" class="ui-input" type="password" autocomplete="off"></label>
         <button type="button" id="claim-btn" class="ui-btn">Make this account staff</button>
       </div>
       <details class="token-fallback">
@@ -254,6 +256,7 @@
             <h3>3 · Send the emails</h3>
             <p id="send-note" class="ui-muted">Sends queued emails in batches of 25. Only available once an email service is set up.</p>
             <button type="button" id="send-queued" class="ui-btn">Send queued emails</button>
+            <button type="button" id="retry-failed" class="ui-btn" hidden>Retry failed emails</button>
           </li>
         </ol>
         <h3 class="sub">Email outbox</h3>

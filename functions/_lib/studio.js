@@ -1,9 +1,9 @@
 /* =========================================================
    NAREHATE POSTAL SERVICE
    functions/_lib/studio.js
-   Site settings (one place for price, issue day, bank details,
-   welcome letter and page text), reader self-service (details,
-   email, password) and bank-transfer payments.
+   Site settings (one place for prices, issue day, Shopee links,
+   welcome letter and page text) and reader self-service (details,
+   email, password, data copy, account deletion).
    Settings live in the existing `config` table.
    ========================================================= */
 
@@ -13,8 +13,7 @@ import { hashPassword, verifyPassword, USERNAME_RULE, USERNAME_MESSAGE, ageCheck
 
 /* ---------------------------------------------------------
    SETTINGS
-   `public` keys are readable by anyone; the rest only by
-   signed-in readers (bank details) or the Staff Room.
+   `pub` keys are readable by anyone; the rest only by the Staff Room.
    --------------------------------------------------------- */
 export const SETTINGS = {
   price_monthly:   { label: 'Monthly subscription price', def: '', pub: true },

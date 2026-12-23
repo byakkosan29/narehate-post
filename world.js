@@ -1011,8 +1011,8 @@
   // <Start> STAGE — every room speaks like the Teller counter: bare title and explanation
   // on the art (with shadow), then glass cards, then one quiet line underneath.
   const ROOM_INTRO = {
-    map: 'Every issue is written from somewhere. When the Map Room opens, the places named in your letters will be pinned here, so you can see where each month\u2019s post comes from.',
-    museum: 'Small objects travel with the post. The Museum will keep the ones that reach you, each filed beside the letter it came with.',
+    map: 'Every issue is written from somewhere. The places named in your letters are pinned here, so you can see where each month\u2019s post comes from.',
+    museum: 'Small objects travel with the post. The ones that reach you are kept here, each filed beside the issue it came with.',
     archives: 'Every issue you receive is filed here. Open a shelf to read its letters again, whenever you like.',
     notices: 'Announcements from the post office: opening times, issue dates and news from the town. The next issue is always announced here first.',
     dispatch: 'Once a letter is sealed it passes through Central Dispatch: packed, handed to the courier, then delivered to your door. Follow your own from the Teller.'
@@ -1140,7 +1140,7 @@
       holder.appendChild(stageEl('dispatch', [
         el('div', { class: 'stage-cards' }, [
           stageCard('My Mail', 'Read the letters that have reached you.', goTeller('mail')),
-          stageCard('Subscription', 'Choose delivery and see how to pay.', goTeller('subscription')),
+          stageCard('Subscription', 'See what is booked, and add a Shopee order.', goTeller('subscription')),
           stageCard('Dispatch', 'Follow a posted letter to your door.', goTeller('dispatch'))
         ]),
         stageNote(siteText('text_dispatch_note') || 'Sending and tracking are handled at the Teller.')

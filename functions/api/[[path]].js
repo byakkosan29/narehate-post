@@ -152,6 +152,7 @@ const ADMIN = {
   adminsettingssave: (env, p) => studio.adminSaveSettings(env, p.values || {}),
   adminuserget: (env, p) => studio.adminGetUser(env, p.correspondentId),
   adminusersave: (env, p) => studio.adminSaveUser(env, p.user || {}),
+  adminpasswordreset: (env, p) => studio.adminResetPassword(env, p.correspondentId),
   adminimageupload: (env, p) => studio.adminImageUpload(env, p),
   adminorders: (env) => orders.adminListOrders(env),
   adminorderdecide: (env, p) => orders.adminDecideOrder(env, p)

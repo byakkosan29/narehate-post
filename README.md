@@ -90,6 +90,7 @@ Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `f
 ## Safety limits
 
 - Wrong passwords, sign-ups, wrong owner keys and order-number guesses are limited per 15 minutes (`functions/_lib/limits.js`).
+- A reader who forgets their password writes on Shopee; staff press **Forgot password** in *Correspondents* for a temporary one.
 - Changing a password signs out every other device. The last active staff account cannot be removed.
 - Security headers are in `_headers`. The privacy page is `privacy.html`; keep it true when you start collecting something new.
 

@@ -858,3 +858,9 @@ a.room-link:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3
 /* <Start> PRIVACY LINK on the registration sheet */
 .sheet-privacy { display: block; margin-top: 8px; text-align: center; font-family: var(--ui-text); font-size: 0.95rem; color: #4a2418; padding: 4px; }
 /* <Finish> PRIVACY LINK */
+
+/* <Start> FORGOT PASSWORD on the sign-in card */
+.forgot { margin-top: 6px; text-align: center; font-family: var(--ui-text); font-size: 0.95rem; color: #4a2418; }
+.forgot summary { cursor: pointer; padding: 4px; }
+.forgot p { margin: 6px 0 0; line-height: 1.4; }
+/* <Finish> FORGOT PASSWORD */

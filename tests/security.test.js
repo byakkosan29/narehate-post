@@ -90,3 +90,15 @@ test('links saved by staff must be https or on this site', async () => {
   }
   assert.equal((await admin(env, 'adminsettingssave', { values: { shopee_single: 'https://shopee.co.id/x' } })).status, 200);
 });
+
+test('staff can give a locked-out reader a temporary password', async () => {
+  const env = freshEnv();
+  const a = await reader(env);
+  assert.equal((await call(env, 'adminpasswordreset', { correspondentId: a.id })).status, 401);
+  assert.equal((await call(env, 'adminpasswordreset', { correspondentId: a.id, sessionToken: a.token })).status, 401);
+  const reset = (await admin(env, 'adminpasswordreset', { correspondentId: a.id })).body;
+  assert.match(reset.temporaryPassword, /^[a-z2-9]{12}$/);
+  assert.equal((await call(env, 'sessionvalidate', { sessionToken: a.token })).body.authenticated, false);
+  assert.equal((await call(env, 'credentiallogin', { identifier: a.email, password: a.password })).status >= 400, true);
+  assert.equal((await call(env, 'credentiallogin', { identifier: a.email, password: reset.temporaryPassword })).status, 200);
+});

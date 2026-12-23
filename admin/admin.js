@@ -947,8 +947,10 @@
       el('p', { class: 'ui-muted', text: [u.birth_date ? 'Birthday ' + u.birth_date : 'No birthday', u.gender ? u.gender.toLowerCase().replace(/_/g, ' ') : '', u.occupation, u.hobbies ? 'likes ' + u.hobbies : ''].filter(Boolean).join(' · ') }),
       el('div', { class: 'row' }, [
         el('button', { type: 'submit', class: 'ui-btn is-primary', text: 'Save correspondent' }),
+        el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Forgot password', onclick: (e) => resetPassword(u, e.currentTarget) }),
         el('button', { type: 'button', class: 'ui-btn is-quiet', text: 'Close', onclick: () => $('#user-detail').replaceChildren() })
       ]),
+      el('p', { class: 'temp-password', role: 'status' }),
       el('h3', { text: 'Letters booked' }),
       table(['Plan', 'Paid until', 'Status', 'Since'], r.subscriptions.map((s) => [s.plan === 'SINGLE_ISSUE' ? 'One issue' : 'Monthly', s.paid_until ? monthName(s.paid_until) : '—', seal(s.status), short(s.started_at || s.created_at)]), 'No letters booked yet.'),
       el('h3', { text: 'Shopee orders' }),
@@ -965,6 +967,14 @@
     });
     $('#user-detail').replaceChildren(form);
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function resetPassword(u, button) {
+    if (!(await confirmDialog('Make a temporary password?', u.name + ' is signed out everywhere and the old password stops working. Only do this after checking it is really them, for example by their Shopee chat.', 'Make it', true))) return;
+    guard(async () => {
+      const { temporaryPassword } = await api('adminpasswordreset', { correspondentId: u.correspondent_id });
+      $('#user-detail .temp-password').replaceChildren('Temporary password: ', el('code', { class: 'order-no', text: temporaryPassword }), ' Send it to them now; it is not shown again. They can change it under My details.');
+    }, button);
   }
 
   /* ---------- site settings ---------- */

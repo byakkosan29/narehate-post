@@ -259,6 +259,22 @@ export async function deleteMyAccount(env, user, input = {}) {
   return { success: true };
 }
 
+/* A reader who forgot their password: staff make a temporary one and pass it on (over Shopee chat). It is shown once. */
+export async function adminResetPassword(env, correspondentId) {
+  const db = await getDb(env);
+  const id = str(correspondentId, 40);
+  if (!(await db.prepare('SELECT 1 AS n FROM users WHERE correspondent_id = ?1').bind(id).first())) throw new ApiError('Correspondent not found.', 404);
+  // No look-alike characters (0/o, 1/l/i), so it survives being read off a phone.
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const temporary = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => letters[b % letters.length]).join('');
+  const salt = randomHex(16);
+  await db.batch([
+    db.prepare('UPDATE users SET password_hash = ?1, password_salt = ?2 WHERE correspondent_id = ?3').bind(await hashPassword(temporary, salt), salt, id),
+    db.prepare('DELETE FROM sessions WHERE correspondent_id = ?1').bind(id)
+  ]);
+  return { success: true, temporaryPassword: temporary };
+}
+
 async function keepOneStaff(db, leavingId) {
   const others = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_staff = 1 AND status = 'ACTIVE' AND correspondent_id != ?1").bind(leavingId).first();
   if (!Number(others && others.n)) throw new ApiError('At least one active staff account must remain.');

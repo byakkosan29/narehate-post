@@ -69,7 +69,8 @@ async function readSettings(env) {
 }
 
 /* The next issue date: this month's issue day if still ahead, else next month's. */
-export function nextIssueDate(day, from = new Date()) {
+// The shop runs on Jakarta time (UTC+7, no daylight saving), so "today" turns over at its midnight.
+export function nextIssueDate(day, from = new Date(Date.now() + 7 * 3600e3)) {
   const d = Math.min(28, Math.max(1, parseInt(day, 10) || 15));
   let year = from.getUTCFullYear(), month = from.getUTCMonth();
   let date = new Date(Date.UTC(year, month, d));

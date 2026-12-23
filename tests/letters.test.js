@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nextIssueDate } from '../functions/_lib/studio.js';
 import { freshEnv, call, admin, reader, paidReader, publishedIssue } from './harness.js';
 
 const count = (env, sql, ...a) => env.DB.raw.prepare(sql).get(...a).n;
@@ -99,4 +100,9 @@ test('a "not matched" order number can be sent again', async () => {
   const again = (await admin(env, 'adminorders')).body.orders;
   assert.deepEqual([again.length, again[0].status, again[0].correspondent_id, again[0].note], [1, 'PENDING', b.id, null]);
   assert.equal((await send(a)).status, 400, 'a waiting number stays taken');
+});
+
+test('the issue day turns over at midnight in Jakarta, not in UTC', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2030-03-15T18:00:00Z') }); // 16 March, 01:00 in Jakarta
+  assert.equal(nextIssueDate(15), '2030-04-15');
 });

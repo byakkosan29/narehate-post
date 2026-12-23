@@ -454,10 +454,16 @@
   function handFrame(text, style) {
     const id = 'hand' + (++handId);
     const f = el('iframe', { title: 'Handwritten letter', class: 'hand-frame', src: './letter/letter.html?embed=1', style: 'width:100%;height:80vh;border:0;background:transparent;display:block' });
-    const onMsg = (ev) => { const d = ev.data; if (d && d.handDone && d.id === id) { f.style.height = Math.max(300, d.height + 8) + 'px'; } };
+    const onMsg = (ev) => {
+      // Each repaint makes a new frame: drop the listener once its frame has left the page.
+      if (loaded && !f.isConnected) return window.removeEventListener('message', onMsg);
+      const d = ev.data;
+      if (ev.origin === location.origin && d && d.handDone && d.id === id) f.style.height = Math.max(300, d.height + 8) + 'px';
+    };
+    let loaded = false;
     window.addEventListener('message', onMsg);
-    const send = () => f.contentWindow && f.contentWindow.postMessage({ hand: true, id, text: text || '(no text yet)', style }, '*');
-    f.addEventListener('load', () => setTimeout(send, 50));
+    const send = () => f.contentWindow && f.contentWindow.postMessage({ hand: true, id, text: text || '(no text yet)', style }, location.origin);
+    f.addEventListener('load', () => { loaded = true; setTimeout(send, 50); });
     return f;
   }
   function handBlock(ch, text, repaint) {

@@ -134,8 +134,10 @@ export async function adminDeleteIssue(env, id) {
   if (delivered || parcels) {
     throw new ApiError('This issue has already been prepared for readers and cannot be deleted. Set its status to ARCHIVED instead.', 409);
   }
-  await db.prepare('DELETE FROM letters WHERE issue_id = ?1').bind(id).run();
-  await db.prepare('DELETE FROM issues WHERE issue_id = ?1').bind(id).run();
+  await db.batch([
+    db.prepare('DELETE FROM letters WHERE issue_id = ?1').bind(id),
+    db.prepare('DELETE FROM issues WHERE issue_id = ?1').bind(id)
+  ]);
   return { success: true };
 }
 

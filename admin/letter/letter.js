@@ -169,12 +169,13 @@
 
   /* Embedding: <iframe src="letter.html?embed=1">; parent posts {hand:true, text, style, seed}. */
   window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin) return;
     var m = ev.data; if (!m || !m.hand) return;
     var fam = ['HMynerve','HDawning','HZeyada','HEduSA','HJustMe','HCaveat','HElite'];
     Promise.all(fam.map(function (f) { return document.fonts.load('20px ' + f, 'Abc'); })).then(function () {
       var info = render(m.text || '', { style: m.style, seed: m.seed });
       show(document.getElementById('preview'));
-      parent.postMessage({ handDone: true, id: m.id, pages: info.pages, height: document.documentElement.scrollHeight }, '*');
+      parent.postMessage({ handDone: true, id: m.id, pages: info.pages, height: document.documentElement.scrollHeight }, location.origin);
     });
   });
   window.Hand = { STYLES: STYLES, render: render, show: show, print: print, ready: function () { return document.fonts.ready; } };

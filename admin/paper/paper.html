@@ -15,7 +15,7 @@
  /* Standalone use (also used for testing): paper.html?src=sample.json&mode=reading|a4 */
  (function () {
    var q = new URLSearchParams(location.search), src = q.get('src');
-   if (!src) return;
+   if (!src || new URL(src, location.href).origin !== location.origin) return;
    document.fonts.load('8pt Garamond').then(function () { return document.fonts.ready; }).then(function () { return fetch(src); })
      .then(function (r) { return r.json(); })
      .then(function (d) {

@@ -9,7 +9,7 @@
 <script>
  /* Standalone test: letter.html?src=file.txt&style=laika&seed=1 */
  (function () {
-   var q = new URLSearchParams(location.search), src = q.get('src'); if (!src) return;
+   var q = new URLSearchParams(location.search), src = q.get('src'); if (!src || new URL(src, location.href).origin !== location.origin) return;
    var fam = ['HMynerve','HDawning','HZeyada','HEduSA','HJustMe','HCaveat','HElite'];
    Promise.all(fam.map(function (f) { return document.fonts.load('20px ' + f, 'Abc'); })).then(function () { return fetch(src); })
      .then(function (r) { return r.text(); })

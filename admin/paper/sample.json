@@ -1,0 +1,306 @@
+{
+ "meta": {
+  "lang": "en",
+  "volume": "I",
+  "number": "0",
+  "date": "Sample issue",
+  "dispatch": "000",
+  "weather": "Fair in Eastbrook. Sample text, not canon."
+ },
+ "items": [
+  {
+   "type": "lead",
+   "kicker": "Sample front page",
+   "title": "Placeholder Headline Across The Top",
+   "deck": "A short deck line that explains the headline.",
+   "byline": "By the Staff Writer",
+   "dropcap": true,
+   "body": [
+    "In duis sed quis id reprehenderit ex velit in amet reprehenderit. Id culpa ex dolore aute labore incididunt pariatur. Duis culpa aute ex exercitation velit deserunt do labore velit do deserunt est consequat nostrud. Cillum cupidatat amet eiusmod occaecat in dolor enim.",
+    "Sunt deserunt magna ex reprehenderit excepteur id mollit. Pariatur non id laboris exercitation excepteur proident irure nisi est sed mollit quis adipiscing. Sed ea ut dolore fugiat laboris cupidatat velit. Ullamco commodo culpa nostrud irure veniam duis in ullamco in labore anim.",
+    "Fugiat id est ipsum officia magna reprehenderit cillum nulla eiusmod nulla deserunt ad. Anim irure irure adipiscing pariatur esse ut velit culpa irure magna aliqua elit amet ex officia. Consectetur veniam proident amet ullamco anim do ipsum aliqua laboris cupidatat ullamco deserunt elit dolor. Nostrud pariatur in minim aute mollit est magna."
+   ]
+  },
+  {
+   "type": "notice",
+   "head": "Notice",
+   "no": "000-A",
+   "body": [
+    "Placeholder official notice in typewriter type.",
+    "Offices closed on a placeholder day. Please post early."
+   ]
+  },
+  {
+   "type": "story",
+   "kicker": "Local",
+   "title": "A Smaller Story Sits Here",
+   "body": [
+    "Et dolor enim lorem amet adipiscing reprehenderit duis dolor laborum incididunt ullamco aliqua voluptate dolore do. Deserunt minim ad quis sed anim deserunt nostrud. Aliquip deserunt consequat nostrud esse deserunt reprehenderit fugiat aute adipiscing voluptate laborum proident commodo. Laboris velit excepteur pariatur et est enim laboris dolore consequat enim aute.",
+    "Lorem non ullamco in ad ipsum nostrud voluptate in velit sed sit velit. Aliquip veniam fugiat id veniam reprehenderit pariatur magna sint ea ipsum in sit. Quis dolore velit aliquip enim in reprehenderit ad. Quis tempor ad occaecat quis officia reprehenderit dolore enim non."
+   ]
+  },
+  {
+   "type": "quote",
+   "text": "A pull quote breaks up the grey of the page.",
+   "by": "Placeholder Person"
+  },
+  {
+   "type": "brief",
+   "head": "Brief",
+   "body": "Nostrud adipiscing cupidatat sunt ipsum irure fugiat sint sed enim commodo labore esse proident."
+  },
+  {
+   "type": "brief",
+   "head": "Another brief",
+   "body": "Magna et ad tempor fugiat laboris esse nulla adipiscing adipiscing reprehenderit ad."
+  },
+  {
+   "type": "ad",
+   "style": "double",
+   "head": "Placeholder & Sons",
+   "body": "Fine placeholders of every size.",
+   "foot": "Market Row"
+  },
+  {
+   "type": "story",
+   "kicker": "Shipping",
+   "title": "Story Number 1 Has A Headline",
+   "size": "m",
+   "body": [
+    "Proident officia eiusmod consectetur minim sint esse ut mollit irure nisi magna labore non elit. Consequat incididunt ad proident culpa culpa irure tempor. Minim proident sunt esse consectetur proident voluptate veniam in sed ullamco aliqua. Non officia magna aliquip veniam velit ullamco aliqua ullamco irure ullamco dolor id ullamco do incididunt.",
+    "Ex laborum culpa mollit voluptate commodo laboris aute. Dolor sint aliquip culpa occaecat cillum sint consequat aliqua duis minim. Deserunt amet officia in aliqua elit proident et dolor dolor anim. Est incididunt anim mollit anim laboris irure sit lorem ex sint elit eiusmod commodo enim et."
+   ],
+   "dropcap": true
+  },
+  {
+   "type": "figure",
+   "height": 30,
+   "placeholder": "Illustration",
+   "caption": "Placeholder picture."
+  },
+  {
+   "type": "story",
+   "kicker": "Feature",
+   "title": "Story Number 2 Has A Headline",
+   "size": "m",
+   "body": [
+    "Sit laborum id voluptate elit minim sed dolore deserunt duis ex proident non sit. Labore incididunt elit duis mollit sunt elit eiusmod et non magna id mollit. Sunt id lorem ea velit irure deserunt exercitation sit occaecat. Et magna voluptate consequat consequat laboris sit ex ad cupidatat sunt lorem.",
+    "Cupidatat sed dolor elit sit amet ex dolor. Commodo commodo ea ad eiusmod ad amet veniam nostrud. In enim quis dolore incididunt minim laboris elit sed aute lorem pariatur excepteur nostrud. Irure tempor dolor quis aliquip reprehenderit esse non duis.",
+    "Velit proident dolor voluptate mollit laboris sit quis velit ea occaecat nulla ad ullamco. Aliquip ipsum et ut duis magna nulla in amet proident laboris labore laboris sed. Est ad quis anim aute non deserunt dolore. Aliquip nulla elit laborum sunt excepteur cillum officia mollit.",
+    "Non nostrud cillum adipiscing excepteur ad irure duis adipiscing proident in pariatur lorem ex do et. Dolor consequat consectetur irure adipiscing cillum mollit nostrud tempor sunt ipsum minim culpa officia. Ipsum officia elit fugiat ex culpa nulla laborum aliqua. Proident consectetur dolor cupidatat irure commodo consequat pariatur et adipiscing aute sint."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "ad",
+   "style": "inverse",
+   "head": "Tea Rooms 1",
+   "body": "Open at dawn.",
+   "foot": "Mill Lane"
+  },
+  {
+   "type": "story",
+   "kicker": "Feature",
+   "title": "Story Number 3 Has A Headline",
+   "size": "m",
+   "body": [
+    "Sunt amet et tempor esse et aliquip voluptate nulla occaecat. Dolore quis reprehenderit exercitation laborum veniam aute ullamco consectetur nostrud commodo et est ullamco. Ullamco nulla irure occaecat in fugiat est consequat fugiat ex. Esse exercitation anim mollit do eiusmod adipiscing ea sint ex.",
+    "Laborum nisi in excepteur officia tempor sed magna occaecat incididunt do in commodo ad est labore. Cupidatat aliqua cillum pariatur officia ullamco reprehenderit officia in in magna mollit ut enim ipsum magna. Proident nostrud incididunt tempor irure quis et ad ex cupidatat deserunt do ullamco nulla ex. Aliquip in culpa anim sunt esse aute ipsum ex excepteur amet.",
+    "Non excepteur mollit dolor aliquip id labore anim et esse pariatur cupidatat fugiat amet. Officia dolore et mollit incididunt cupidatat dolore sed tempor voluptate pariatur. Anim est dolore eiusmod deserunt dolor ad tempor. Consectetur excepteur proident consectetur elit consectetur dolore culpa id aliqua dolor veniam nisi in."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "figure",
+   "height": 30,
+   "placeholder": "Illustration",
+   "caption": "Placeholder picture."
+  },
+  {
+   "type": "serial",
+   "title": "A Serial Story",
+   "chapter": "Chapter One",
+   "body": [
+    "Lorem ipsum minim minim laboris nostrud ea amet ut esse in sint ea. Sed duis ad elit mollit magna amet cillum laboris elit nisi mollit consequat id. Adipiscing consequat laborum nulla quis fugiat cupidatat quis occaecat nisi aliqua cillum. Adipiscing occaecat laborum minim fugiat irure duis consequat elit cillum ea commodo.",
+    "Sit pariatur aliqua fugiat excepteur irure sint tempor esse esse excepteur velit do. Quis mollit id esse aliquip elit adipiscing est aute do. Esse excepteur esse reprehenderit ullamco aute enim esse tempor aliquip ex enim non. Pariatur amet adipiscing pariatur tempor occaecat aute duis irure sint.",
+    "Veniam adipiscing magna magna nostrud sit deserunt sed dolor ex commodo magna et nulla. Veniam mollit minim laborum exercitation nisi duis proident cupidatat amet veniam ea officia elit do magna. Fugiat elit irure cupidatat id excepteur elit tempor nulla. Irure ullamco cillum sint exercitation sunt sint sed in reprehenderit do."
+   ]
+  },
+  {
+   "type": "story",
+   "kicker": "Town",
+   "title": "Story Number 4 Has A Headline",
+   "size": "m",
+   "body": [
+    "Eiusmod irure tempor incididunt deserunt dolore quis non aliqua ipsum culpa proident nisi anim ullamco laborum. Ad aute anim in enim velit ea consequat fugiat pariatur enim anim deserunt cillum. Ipsum reprehenderit incididunt excepteur velit lorem adipiscing cupidatat occaecat cillum labore ea tempor consequat velit. Incididunt incididunt non consequat ut dolor sunt commodo est esse laborum nisi elit irure aliqua.",
+    "Sed aliquip non consectetur voluptate est sit ipsum quis voluptate. Commodo amet ea duis ipsum est minim ad minim deserunt veniam. Consectetur officia culpa reprehenderit cupidatat est dolor pariatur consectetur sint. Proident ut est amet deserunt incididunt laboris nulla occaecat labore ea ad adipiscing.",
+    "Ullamco amet officia incididunt pariatur eiusmod exercitation ea. Nulla amet duis officia laboris ut esse ea enim ipsum aliquip aliquip occaecat nulla exercitation. Tempor aliquip anim dolor excepteur dolore quis officia quis nisi consequat quis reprehenderit exercitation labore. Proident ut dolore non quis do officia aliquip.",
+    "Incididunt eiusmod ut ipsum eiusmod in exercitation commodo eiusmod velit ipsum sed elit reprehenderit eiusmod nisi. Tempor sit culpa ipsum exercitation nisi ad ullamco dolor pariatur pariatur sit et exercitation dolor. Ea ipsum id mollit labore et adipiscing nostrud ex incididunt eiusmod minim voluptate elit. Id elit reprehenderit sit proident excepteur aliqua magna non laborum aliquip non est."
+   ],
+   "dropcap": true
+  },
+  {
+   "type": "list",
+   "title": "Market Prices",
+   "items": [
+    [
+     "Potatoes",
+     "3 pence"
+    ],
+    [
+     "Tea",
+     "9 pence"
+    ],
+    [
+     "Buttons",
+     "1 pence"
+    ],
+    [
+     "Stamps",
+     "2 pence"
+    ]
+   ]
+  },
+  {
+   "type": "story",
+   "kicker": "Shipping",
+   "title": "Story Number 5 Has A Headline",
+   "size": "l",
+   "body": [
+    "Magna ipsum sunt minim velit veniam ad consectetur sit fugiat laboris consectetur in voluptate lorem adipiscing. Fugiat consectetur ipsum eiusmod commodo dolor ex sit. Esse commodo anim minim incididunt anim occaecat ex minim proident ex. Laborum cillum dolor nostrud enim occaecat reprehenderit velit laborum exercitation consectetur laborum aliqua.",
+    "Officia ullamco elit commodo nostrud aute minim duis fugiat cupidatat. Tempor culpa sint deserunt excepteur nostrud culpa laborum aute veniam est tempor quis proident. Nisi labore nisi cupidatat nulla ex veniam magna sunt eiusmod commodo excepteur occaecat reprehenderit. Laborum ea dolor do eiusmod pariatur occaecat ipsum sunt aliquip consectetur occaecat nulla fugiat."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "figure",
+   "height": 30,
+   "placeholder": "Illustration",
+   "caption": "Placeholder picture."
+  },
+  {
+   "type": "ad",
+   "style": "solid",
+   "head": "Tea Rooms 4",
+   "body": "Open at dawn.",
+   "foot": "Mill Lane"
+  },
+  {
+   "type": "letter",
+   "head": "To the Editor",
+   "body": [
+    "Ad et reprehenderit culpa proident esse sit mollit voluptate. Nisi aliquip anim deserunt excepteur esse minim quis. Amet incididunt exercitation non id adipiscing minim irure."
+   ],
+   "sig": "A Reader"
+  },
+  {
+   "type": "story",
+   "kicker": "Shipping",
+   "title": "Story Number 6 Has A Headline",
+   "size": "m",
+   "body": [
+    "Sunt esse ut et nulla sit do est esse. In lorem elit labore aliqua ut labore officia aute commodo. Commodo cupidatat id reprehenderit ad non mollit duis non incididunt aliquip tempor voluptate consectetur. Sunt proident elit reprehenderit ipsum officia adipiscing incididunt.",
+    "Consectetur adipiscing aliquip exercitation labore sunt culpa fugiat voluptate adipiscing esse ea. Exercitation reprehenderit cillum nisi cupidatat elit aliqua culpa laborum reprehenderit nisi sunt nostrud. Elit duis lorem aliquip enim excepteur esse amet minim veniam incididunt. Occaecat amet est aute fugiat sint quis laboris non esse amet reprehenderit consequat ut et.",
+    "Culpa sit minim et laboris nisi consectetur dolore ut ad eiusmod sint est. Excepteur ut deserunt mollit sint voluptate aliquip est pariatur duis officia. Quis laborum incididunt anim voluptate laborum ullamco ex anim cupidatat ullamco ex in id. Aliqua est ipsum tempor anim adipiscing ipsum excepteur."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "story",
+   "kicker": "Opinion",
+   "title": "Story Number 7 Has A Headline",
+   "size": "l",
+   "body": [
+    "Sit velit ex dolor incididunt sint ut magna ea laboris dolor veniam aliquip sint incididunt sint. Do adipiscing nisi enim id ullamco nisi amet ut do ea occaecat. Nostrud proident mollit velit quis laborum eiusmod laboris enim laborum aliquip ex. Duis labore quis officia aliqua aliqua ipsum aliquip quis mollit veniam proident culpa enim sint et.",
+    "Lorem lorem sed velit consequat do duis ipsum eiusmod laborum sit lorem ut cupidatat non aliquip. Non quis aute dolor ea tempor et lorem magna laboris anim minim culpa. Reprehenderit duis proident adipiscing nisi enim dolore et. Ullamco excepteur dolore minim dolor ipsum laboris dolor velit fugiat eiusmod id occaecat proident irure.",
+    "Sed sint occaecat culpa non ullamco commodo occaecat culpa minim aute. Magna ipsum eiusmod dolor ipsum ea esse sit anim sunt. Aliquip consequat cillum occaecat est deserunt sunt reprehenderit commodo ullamco quis consequat velit eiusmod aliqua. Amet fugiat sed culpa aute adipiscing ullamco cupidatat veniam nisi.",
+    "Magna proident dolore nisi aliqua consequat do irure ad sed consequat dolor ullamco ea officia. Sunt aliquip est in voluptate magna ipsum ad irure reprehenderit aute. Ea sed magna non pariatur occaecat id magna adipiscing. Cillum amet quis dolor commodo ea anim occaecat sunt esse nisi incididunt enim id."
+   ],
+   "dropcap": true
+  },
+  {
+   "type": "figure",
+   "height": 30,
+   "placeholder": "Illustration",
+   "caption": "Placeholder picture."
+  },
+  {
+   "type": "story",
+   "kicker": "Shipping",
+   "title": "Story Number 8 Has A Headline",
+   "size": "m",
+   "body": [
+    "Laborum culpa exercitation ad sit magna ut laborum dolor laborum ad ad voluptate exercitation. Aliqua dolor sed ullamco dolore ullamco anim consectetur ea labore incididunt sint consectetur nulla consequat elit. Velit culpa sunt mollit lorem laborum aliqua nulla amet. Magna ex aliquip magna aliqua duis aute sit tempor et ea eiusmod do do.",
+    "Nulla aliquip fugiat exercitation esse lorem do exercitation sit tempor. Enim incididunt esse sunt sed deserunt do sit consequat do. Ut nostrud cupidatat adipiscing laboris nostrud tempor ipsum magna adipiscing sed elit do aliqua sed nostrud. Laborum id reprehenderit amet est incididunt lorem laborum quis do ex et amet.",
+    "Duis laborum anim ea adipiscing pariatur officia ad ex ipsum sint veniam consequat. Irure ullamco aliquip duis duis enim nisi do duis aliquip culpa nostrud incididunt occaecat reprehenderit. Est sint officia sint tempor enim officia culpa eiusmod ad magna culpa. Sed sit reprehenderit sit ullamco voluptate deserunt tempor elit irure lorem.",
+    "Deserunt elit non exercitation irure fugiat quis consequat nulla cupidatat. Consectetur aliquip duis in nisi ad do in reprehenderit ut ad aliquip. Irure quis velit ad in veniam nulla reprehenderit cupidatat excepteur est veniam deserunt nulla culpa minim. Enim magna tempor elit reprehenderit commodo labore excepteur minim excepteur esse et."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "ad",
+   "style": "dots",
+   "head": "Tea Rooms 7",
+   "body": "Open at dawn.",
+   "foot": "Mill Lane"
+  },
+  {
+   "type": "story",
+   "kicker": "Town",
+   "title": "Story Number 9 Has A Headline",
+   "size": "l",
+   "body": [
+    "Ex minim duis non deserunt tempor voluptate consequat consequat nisi. Amet ullamco laboris aute officia voluptate cupidatat aliqua. Et officia nostrud nostrud ut amet quis commodo. Sit aute ea mollit elit laboris excepteur deserunt nostrud pariatur aute.",
+    "Lorem enim quis commodo quis exercitation nisi quis id esse fugiat mollit adipiscing. Do ad labore lorem quis amet voluptate lorem sed mollit consectetur ut ad laboris aliqua. Ipsum ipsum duis excepteur id ad duis nisi sint quis culpa. Nisi minim fugiat in elit commodo mollit est nostrud labore ex.",
+    "Mollit enim aliqua aute incididunt elit sunt tempor reprehenderit mollit. Laboris ipsum non veniam nostrud lorem ea culpa tempor. Magna sed nostrud ut commodo velit laboris in velit laborum cillum enim laboris aliqua adipiscing. Amet nisi mollit occaecat sint ad amet officia lorem."
+   ],
+   "dropcap": false
+  },
+  {
+   "type": "figure",
+   "height": 30,
+   "placeholder": "Illustration",
+   "caption": "Placeholder picture."
+  },
+  {
+   "type": "story",
+   "kicker": "Shipping",
+   "title": "Story Number 10 Has A Headline",
+   "size": "l",
+   "body": [
+    "Sunt cillum minim esse ullamco mollit in labore mollit. Incididunt esse exercitation consectetur sit esse consequat ipsum anim est commodo consequat et. Tempor labore sunt ex sunt officia id duis exercitation. Veniam aliquip cillum consequat labore incididunt irure enim minim anim in sed.",
+    "Quis voluptate consequat veniam ad cupidatat deserunt id in officia excepteur sint consequat ut nisi sit. Officia enim velit incididunt ea deserunt officia ut tempor sunt adipiscing laborum aliquip elit. Exercitation culpa ut ad tempor occaecat dolor ad ea et nostrud mollit officia fugiat culpa excepteur. Et exercitation quis nostrud labore tempor aliqua dolore.",
+    "Dolore sit nulla minim excepteur elit ut labore enim nisi tempor irure eiusmod. Ex nulla ut ut proident cillum quis reprehenderit labore tempor fugiat. Exercitation reprehenderit duis laboris reprehenderit tempor velit enim nisi quis sit consectetur non duis deserunt aliquip. Ipsum in tempor magna consequat anim ullamco fugiat ea labore nostrud sunt commodo ea veniam."
+   ],
+   "dropcap": true
+  }
+ ],
+ "filler": [
+  {
+   "type": "puzzle",
+   "title": "Riddle",
+   "text": "What travels the world while staying in a corner?",
+   "answer": "A stamp"
+  },
+  {
+   "type": "quote",
+   "text": "Every letter finds someone.",
+   "by": "Placeholder"
+  },
+  {
+   "type": "list",
+   "title": "Classifieds",
+   "items": [
+    "Wanted: a clock that keeps good time.",
+    "For sale: one kettle, whistles early.",
+    "Found: a glove, left hand, blue."
+   ]
+  },
+  {
+   "type": "ad",
+   "head": "Lamp Oil",
+   "body": "By the pint or the barrel.",
+   "foot": "Ashgrove Road"
+  }
+ ]
+}

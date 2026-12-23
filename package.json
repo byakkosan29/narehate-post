@@ -1,0 +1,7 @@
+{
+  "name": "narehate-post",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "test": "node --test --disable-warning=ExperimentalWarning tests/*.test.js" }
+}

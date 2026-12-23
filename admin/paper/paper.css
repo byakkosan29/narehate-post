@@ -1,0 +1,115 @@
+/* The Narehate Gazette. The masthead and running head are fixed. Everything in the flow scales with the page scale.
+   Body text sizes use rem: 1rem = the scale in pt, set by paper.js. Fonts are SIL OFL (see fonts/). */
+@font-face{font-family:"Fell";src:url("fonts/im-fell-english-latin-400-normal.woff2");font-style:normal}
+@font-face{font-family:"Fell";src:url("fonts/im-fell-english-latin-400-italic.woff2");font-style:italic}
+@font-face{font-family:"Garamond";src:url("fonts/eb-garamond-latin-400-normal.woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"Garamond";src:url("fonts/eb-garamond-latin-400-italic.woff2");font-weight:400;font-style:italic}
+@font-face{font-family:"Garamond";src:url("fonts/eb-garamond-latin-700-normal.woff2");font-weight:700;font-style:normal}
+@font-face{font-family:"OldStd";src:url("fonts/old-standard-tt-latin-400-normal.woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"OldStd";src:url("fonts/old-standard-tt-latin-400-italic.woff2");font-weight:400;font-style:italic}
+@font-face{font-family:"OldStd";src:url("fonts/old-standard-tt-latin-700-normal.woff2");font-weight:700;font-style:normal}
+@font-face{font-family:"Elite";src:url("fonts/special-elite-latin-400-normal.woff2")}
+@font-face{font-family:"Cinzel";src:url("fonts/cinzel-latin-400-normal.woff2");font-weight:400}
+@font-face{font-family:"Cinzel";src:url("fonts/cinzel-latin-700-normal.woff2");font-weight:700}
+
+:root{--ink:#1d1a16;--muted:#5b5348;--accent:#7a2b2b;--paper:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:"Garamond",serif;color:var(--ink);background:#777}
+#stage{position:absolute;left:-20000px;top:0;visibility:hidden}
+.pages{display:flex;flex-direction:column;align-items:center;gap:6mm;padding:6mm 0}
+.sheet{display:flex;width:297mm;height:210mm;background:#fff;page-break-after:always;break-after:page;overflow:hidden}
+.sheet .page{margin:0}
+.sheet-label{font:12px sans-serif;color:#eee;text-align:center;margin-top:2mm}
+.tint .page{background:#f3ead7}
+
+.page{width:148mm;height:210mm;padding:8mm 9mm;background:var(--paper);display:flex;flex-direction:column;overflow:hidden;position:relative;flex:0 0 auto;
+  page-break-after:always;break-after:page}
+
+/* ---- fixed header (fixed pt, not scaled) ---- */
+.masthead{text-align:center;border-bottom:2.2pt double var(--ink);padding-bottom:1.6mm;margin-bottom:2mm}
+.mast-top{display:flex;justify-content:space-between;font:400 6.3pt/1 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;border-top:.6pt solid var(--ink);border-bottom:.6pt solid var(--ink);padding:1mm 0;margin-bottom:1.6mm}
+.mast-title{font:italic 400 33pt/.95 "Fell",serif;margin:0;white-space:nowrap}
+.mast-sub{font:400 6.4pt/1 "Cinzel",serif;letter-spacing:.2em;text-transform:uppercase;margin-top:1.4mm}
+.mast-weather{font:italic 400 7.6pt/1.1 "Garamond",serif;margin-top:1.4mm;color:var(--muted)}
+.runhead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.2pt double var(--ink);font:400 6.3pt/1 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;padding-bottom:1.2mm;margin-bottom:2mm}
+.runhead .t{font:italic 400 11pt/1 "Fell",serif;letter-spacing:0;text-transform:none}
+.folio{margin-top:1.5mm;display:flex;justify-content:space-between;font:400 6pt/1 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;border-top:.5pt solid var(--ink);padding-top:1.1mm;color:var(--muted)}
+.leadhead{font-size:8.5rem;line-height:1.27;border-bottom:.9pt solid var(--ink);padding-bottom:1.6mm;margin-bottom:1.6mm}
+
+/* ---- the flow: columns fill left to right, extra text overflows to the right ---- */
+.zones{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.zrow{display:grid;min-height:0;min-width:0}
+.zrow+.zrow{border-top:.9pt solid var(--ink);margin-top:1.6mm;padding-top:1.6mm}
+.zcell{min-width:0;min-height:0;padding:0 2.4mm}
+.zcell:first-child{padding-left:0}.zcell:last-child{padding-right:0}
+.zcell+.zcell{border-left:.45pt solid var(--ink)}
+.flow{height:100%;column-gap:4.2mm;column-rule:.45pt solid var(--ink);column-fill:auto;overflow:hidden;font-size:8.5rem;line-height:1.27;hyphens:manual}
+.flow.c3{column-count:3;column-gap:3.8mm}
+.flow.c2{column-count:2}
+.flow.c1{column-count:1}
+.flow.left .tx,.flow .left{text-align:left}
+.tx p{margin:0 0 1.3mm;text-align:justify}
+.left .tx p{text-align:left}
+.tx p.last{text-align:left}
+.flow>*{break-inside:auto}
+
+.story{margin-bottom:2.2mm}
+.kicker{font:700 .73em/1.1 "Cinzel",serif;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0 0 .8mm;break-after:avoid}
+.kicker.cont{color:var(--muted);font-weight:400}
+.hed{font-family:"OldStd",serif;font-weight:700;line-height:1.05;margin:0 0 1mm;break-after:avoid}
+.hed.xl{font-size:2.7em;letter-spacing:-.005em}
+.hed.l{font-size:1.82em}.hed.m{font-size:1.35em}.hed.s{font-size:1.13em}
+.deck{font:italic 400 1.1em/1.2 "OldStd",serif;margin:0 0 1.2mm;break-after:avoid}
+.by{font:400 .73em/1 "Cinzel",serif;letter-spacing:.13em;text-transform:uppercase;margin:0 0 1.6mm;color:var(--muted);break-after:avoid}
+.dropcap .tx p:first-of-type::first-letter{float:left;font:700 3em/.82 "OldStd",serif;padding:1.2pt 2.2pt 0 0;margin-top:1pt}
+.brief{margin-bottom:1.6mm;break-inside:avoid;text-align:justify}
+.brief .bh{font:700 1em/1.1 "OldStd",serif}
+.quote{break-inside:avoid;border-top:1.2pt solid var(--ink);border-bottom:1.2pt solid var(--ink);padding:1.6mm 1mm;margin:1.6mm 0 2.2mm;text-align:center}
+.quote q{font:italic 400 1.35em/1.15 "OldStd",serif;quotes:none}
+.quote .qb{font:400 .73em/1 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;margin-top:1.2mm;color:var(--muted)}
+.letter{margin-bottom:2.2mm}
+.letter .lh{font:700 .75em/1.1 "Cinzel",serif;letter-spacing:.12em;text-transform:uppercase;margin-bottom:.8mm;break-after:avoid}
+.letter .sig{text-align:right;font:italic 400 1em/1.1 "Garamond",serif}
+
+.notice{break-inside:avoid;border:1.2pt solid var(--ink);outline:.5pt solid var(--ink);outline-offset:1pt;padding:2mm 2.4mm;margin:1mm 1mm 2.4mm;font:400 .88em/1.3 "Elite",monospace}
+.notice .nh{font:700 .75em/1.2 "Cinzel",serif;letter-spacing:.15em;text-transform:uppercase;text-align:center;border-bottom:.5pt solid var(--ink);padding-bottom:1mm;margin-bottom:1.4mm}
+.notice p{text-align:left;margin:0 0 1mm}
+.ad{break-inside:avoid;text-align:center;padding:2.2mm 2.4mm;margin:0 0 2.4mm;border:1pt solid var(--ink)}
+.ad.double{border:2.4pt double var(--ink)}
+.ad.dots{border:1.2pt dotted var(--ink)}
+.ad.inverse{background:var(--ink);color:#fff}
+.ad.inverse .af{color:#ddd}
+.ad .ah{font:700 1.45em/1.05 "OldStd",serif;margin-bottom:1mm}
+.ad .ab{font:italic 400 .98em/1.2 "Garamond",serif}
+.ad .af{font:400 .7em/1.2 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;margin-top:1.2mm;color:var(--muted)}
+.list{break-inside:avoid;margin-bottom:2.4mm}
+.list .lt{font:700 .82em/1 "Cinzel",serif;letter-spacing:.15em;text-transform:uppercase;border-bottom:1pt solid var(--ink);padding-bottom:.9mm;margin-bottom:1mm;text-align:center}
+.list .li{display:flex;align-items:baseline;gap:1mm;font-size:.98em;line-height:1.3}
+.list .li .d{flex:1;border-bottom:.6pt dotted var(--ink);transform:translateY(-1pt)}
+.list .li.plain{display:block}
+.figure{break-inside:avoid;margin:0 0 2.2mm}
+.figure .fr{border:.8pt solid var(--ink);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.figure .fr img{width:100%;height:100%;object-fit:cover;display:block}
+.figure .fr .ph{font:400 .73em/1 "Cinzel",serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.figure .cap{font:italic 400 .87em/1.2 "Garamond",serif;margin-top:.8mm}
+.puzzle{break-inside:avoid;border:1pt solid var(--ink);padding:2mm;margin-bottom:2.4mm;text-align:center}
+.puzzle .pt{font:700 .82em/1 "Cinzel",serif;letter-spacing:.15em;text-transform:uppercase;margin-bottom:1.2mm}
+.puzzle .px{font:400 1.06em/1.3 "Garamond",serif}
+.puzzle .pa{margin-top:1.4mm;font:italic 400 .75em/1 "Garamond",serif;color:var(--muted);transform:rotate(180deg);display:inline-block}
+.serial{margin-bottom:2.2mm}
+.serial .sh{font:italic 400 1.65em/1 "Fell",serif;margin:0 0 .6mm;break-after:avoid}
+.serial .sc{font:400 .73em/1 "Cinzel",serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:1.6mm;break-after:avoid}
+.serial .tx p{text-indent:3.2mm;margin:0}
+.serial.first .tx p:first-of-type,.serial .tx p.noindent{text-indent:0}
+.tbc{text-align:right;font:italic 400 .9em/1 "Garamond",serif;margin-top:1.4mm}
+.orn{display:flex;align-items:center;gap:2mm;margin:1.2mm 0 2mm;break-inside:avoid}
+.orn:before,.orn:after{content:"";flex:1;border-top:.6pt solid var(--ink)}
+.orn i{width:2mm;height:2mm;border:.7pt solid var(--ink);transform:rotate(45deg);display:block}
+.endpage{margin:auto;text-align:center;font:italic 400 1.2em/1.3 "OldStd",serif;max-width:70%;break-inside:avoid}
+
+@media screen{.page{box-shadow:0 1px 6px rgba(0,0,0,.5)}}
+@media print{body{background:none}.pages{display:block;padding:0}.no-print{display:none!important}.page{box-shadow:none}}
+.page:last-child{break-after:auto;page-break-after:auto}
+.sheet:last-child{break-after:auto;page-break-after:auto}
+.pages>div:last-child .sheet{break-after:auto;page-break-after:auto}

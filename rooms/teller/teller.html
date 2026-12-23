@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   FILE NOTE
-  What: The Teller room: sign up for a subscription, set the postal address, read My Mail, see dispatches. Logic: teller.js. Styles: teller.css.
+  What: The Teller room: read My Mail, add a Shopee order, follow parcels, edit your details. Logic: teller.js. Styles: teller.css.
 -->
 <!-- =============================================================
    <Start> NAREHATE POSTAL SERVICE — TELLER
@@ -29,6 +29,7 @@
     content="width=device-width, initial-scale=1.0, viewport-fit=cover"
   >
 
+  <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
   <title>
     Narehate Postal Service — Teller
   </title>
@@ -40,10 +41,17 @@
        Stylesheet khusus untuk Teller Room.
        ========================================================= -->
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
   <link
     rel="stylesheet"
     href="./teller.css"
   >
+  <!-- <Start> SHARED DESIGN SYSTEM + LEDGER -->
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="./ledger.css">
+  <!-- <Finish> SHARED DESIGN SYSTEM + LEDGER -->
 
   <!-- =========================================================
        <Finish> TELLER STYLESHEET
@@ -309,7 +317,7 @@
           <span
             class="service-description"
           >
-            Information about your correspondence subscription.
+            See what is booked, and add a Shopee order.
           </span>
 
         </button>
@@ -374,21 +382,33 @@
       </div>
 
         <!-- <Start> TELLER SERVICE PANEL
-             Opens over the counter when a service is chosen. -->
+             The Ledger: opens over the counter, three tabs. -->
         <div
           id="teller-panel"
-          class="teller-panel"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="teller-panel-title"
+          class="teller-panel ui"
+          role="region"
+          aria-labelledby="ledger-title"
           hidden
         >
-          <div class="teller-panel-card">
-            <div class="teller-panel-head">
-              <h3 id="teller-panel-title" class="teller-panel-title">Teller</h3>
-              <button type="button" id="teller-panel-close" class="teller-panel-close" aria-label="Close">×</button>
-            </div>
-            <div id="teller-panel-body" class="teller-panel-body"></div>
+          <div class="ledger ui-glass on-dark">
+            <header class="ledger-head">
+              <div class="ledger-top">
+                <div>
+                  <h3 id="ledger-title" class="ledger-title ui-title">The Teller&rsquo;s Ledger</h3>
+                  <p class="ledger-sub">Correspondence Department</p>
+                </div>
+                <button type="button" id="ledger-close" class="ledger-close ui-btn is-quiet is-small" aria-label="Back to the counter">
+                  <span aria-hidden="true">&larr;</span> Counter
+                </button>
+              </div>
+              <div class="ledger-tabs" role="tablist" aria-label="Teller services">
+                <button type="button" class="ledger-tab" role="tab" data-tab="mail" aria-selected="false">My Mail <span class="count" hidden></span></button>
+                <button type="button" class="ledger-tab" role="tab" data-tab="subscription" aria-selected="false">Subscription</button>
+                <button type="button" class="ledger-tab" role="tab" data-tab="dispatch" aria-selected="false">Dispatch</button>
+                <button type="button" class="ledger-tab" role="tab" data-tab="details" aria-selected="false">Details</button>
+              </div>
+            </header>
+            <div id="ledger-body" class="ledger-body" role="tabpanel"></div>
           </div>
         </div>
         <!-- <Finish> TELLER SERVICE PANEL -->
@@ -418,6 +438,10 @@
       >
         Narehate Postal Service · Correspondence Department
       </div>
+
+      <!-- <Start> FOOTER ROOM LINKS (plain text; the Central Office page switches the room) -->
+      <nav class="room-links" id="room-links" aria-label="Rooms"></nav>
+      <!-- <Finish> FOOTER ROOM LINKS -->
 
 
       <button

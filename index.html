@@ -1,1338 +1,242 @@
-
+<!DOCTYPE html>
 <!-- =========================================================
      NAREHATE POSTAL SERVICE
-     Index.html
-     Frontend Application Shell
+     index.html — the world shell.
+     Scenes: street (the door) → desk (registration sheet)
+             → lobby (Central Office) → rooms.
+     Behaviour: world.js   Look: world.css
      ========================================================= -->
-
-<!DOCTYPE html>
-
-<!--
-  FILE NOTE
-  What: The front door and Central Office shell. Loads style.css and app.js. Rooms open inside it.
-  Careful: the Google sign-in script is optional; the page must still load without it.
--->
 <html lang="en">
-
 <head>
-
   <meta charset="UTF-8">
-
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1.0"
-  >
-
-  <title>
-    Narehate Postal Service
-  </title>
-
-
-  <!-- =====================================================
-       <Start> APPLICATION META
-       ===================================================== -->
-
-  <meta
-    name="theme-color"
-    content="#17130f"
-  >
-
-  <meta
-    name="description"
-    content="Correspondence from somewhere that never existed."
-  >
-
-  <!-- =====================================================
-       <Finish> APPLICATION META
-       ===================================================== -->
-
-
-  <!-- =====================================================
-       <Start> CSS
-       ===================================================== -->
-
-  <link rel="stylesheet" href="style.css">
-
-  <!-- =====================================================
-       <Finish> CSS
-       ===================================================== -->
-
-
-<!-- =====================================================
-     <Start> GOOGLE IDENTITY SERVICES
-     ===================================================== -->
-
-<script
-  src="https://accounts.google.com/gsi/client"
-  async
-  defer
-></script>
-
-<!-- =====================================================
-     <Finish> GOOGLE IDENTITY SERVICES
-     ===================================================== -->
-
+  <!-- <Start> KEYBOARD RESIZE: phone keyboards shrink the page instead of covering it -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <!-- <Finish> KEYBOARD RESIZE -->
+  <title>Narehate Postal Service</title>
+  <meta name="theme-color" content="#17130f">
+  <meta name="description" content="Correspondence from somewhere that never existed.">
+  <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-180.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="canonical" href="https://narehate-post.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Narehate Postal Service">
+  <meta property="og:description" content="A monthly letter from a town that never existed.">
+  <meta property="og:url" content="https://narehate-post.pages.dev/">
+  <meta property="og:image" content="https://narehate-post.pages.dev/assets/icons/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" as="image" href="/assets/environments/door.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+  <link rel="stylesheet" href="/world.css">
+  <link rel="stylesheet" href="/ui.css">
 </head>
+<body class="is-loading">
 
-
-<body>
-
-
-  <!-- =====================================================
-       <Start> APPLICATION ROOT
-       -----------------------------------------------------
-       Semua tampilan aplikasi akan hidup di dalam root ini.
-       ===================================================== -->
-
-  <div
-    id="app"
-    class="app"
-  >
-
-
-<!-- ===================================================
-     <Start> LOADING SCREEN
-     =================================================== -->
-
-<section
-  id="loading-screen"
-  class="screen screen-loading"
->
-
-  <div
-    class="loading-atmosphere"
-    aria-hidden="true"
-  ></div>
-
-
-  <div
-    class="loading-content"
-  >
-
-    <!-- =============================================
-         LOGO
-         ============================================= -->
-
-    <div
-      class="loading-logo-wrap"
-    >
-
-      <img
-        src="/assets/environments/Logo_Narehate.webp"
-        alt="Royal Postal Service of Narehate"
-        class="loading-logo"
-      >
-
-    </div>
-
-
-    <!-- =============================================
-         MAIN TITLE
-         ============================================= -->
-
-    <div
-      class="loading-title"
-    >
-      Royal Postal Service of Narehate
-    </div>
-
-
-    <!-- =============================================
-         LOADING PROCESS
-         ============================================= -->
-
-    <div
-      class="loading-process"
-    >
-
-      <div
-        id="loading-status"
-        class="loading-status"
-      >
-        Initializing postal service...
-      </div>
-
-
-      <div
-        class="loading-progress"
-        aria-hidden="true"
-      >
-
-        <div
-          id="loading-progress-bar"
-          class="loading-progress-bar"
-        ></div>
-
-      </div>
-
-
-      <div
-        class="loading-dots"
-        aria-hidden="true"
-      >
-
-        <span></span>
-        <span></span>
-        <span></span>
-
-      </div>
-
-    </div>
-
+  <!-- ================= LOADER ================= -->
+  <div id="loader" class="loader" role="status" aria-live="polite">
+    <img class="loader-seal" src="/assets/icons/seal-480.webp" alt="Royal Postal Service of Narehate">
+    <div class="loader-title">Royal Postal Service of Narehate</div>
+    <!-- <Start> INSTITUTION TAGLINE -->
+    <div class="loader-tagline">Correspondence from somewhere that never existed.</div>
+    <!-- <Finish> INSTITUTION TAGLINE -->
+    <div id="loader-status" class="loader-status">Lighting the lamps…</div>
   </div>
 
-</section>
+  <main id="world" class="world">
 
-<!-- ===================================================
-     <Finish> LOADING SCREEN
-     =================================================== -->
+    <!-- ================= STREET: THE DOOR ================= -->
+    <section id="scene-street" class="scene" data-scene="street" aria-label="Outside the post office">
+      <div class="camera"><div class="rig"><div class="stage">
+        <img class="stage-art" src="/assets/environments/door.webp" alt="" draggable="false">
+        <span class="glow glow-lamp" style="left:28.8%;top:24.2%;--s:15%;--d:3.1s"></span>
+        <span class="glow glow-lamp" style="left:71.5%;top:24.2%;--s:15%;--d:2.6s"></span>
+        <span class="glow glow-window" style="left:4%;top:42%;--s:16%;--d:6s"></span>
 
+        <div class="doorway" aria-hidden="true">
+          <div class="doorway-inside"></div>
+          <div class="leaf leaf-left"><img src="/assets/environments/door.webp" alt="" draggable="false"></div>
+          <div class="leaf leaf-right"><img src="/assets/environments/door.webp" alt="" draggable="false"></div>
+        </div>
 
-<!-- ===================================================
-     <Start> CORRESPONDENCE GATE
-     ---------------------------------------------------
-     Dedicated authentication environment.
-
-     Authentication methods:
-     - Username / Email / Phone + Password
-     - Google Sign-In
-     =================================================== -->
-
-<section
-  id="correspondence-gate"
-  class="screen screen-correspondence-gate is-hidden"
->
-
-  <!-- =================================================
-       ATMOSPHERE
-       ================================================= -->
-
-  <div
-    class="gate-atmosphere"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- =================================================
-       GATE CONTENT
-       ================================================= -->
-
-  <div
-    class="gate-content"
-  >
-
-    <!-- -----------------------------------------------
-         EYEBROW
-         ----------------------------------------------- -->
-
-    <div
-      class="gate-eyebrow"
-    >
-      ROYAL POSTAL SERVICE
-    </div>
-
-
-    <!-- =================================================
-         CREDENTIAL AUTHENTICATION
-         ================================================= -->
-
-    <div
-      class="gate-credentials"
-    >
-
-      <!-- ---------------------------------------------
-           TITLE
-           --------------------------------------------- -->
-
-      <h1
-        class="gate-title"
-      >
-        Correspondence Gate
-      </h1>
-
-
-      <!-- ---------------------------------------------
-           IDENTIFIER
-           --------------------------------------------- -->
-
-      <div
-        class="gate-field"
-      >
-
-        <label
-          for="gate-identifier"
-        >
-          Correspondent Identifier
-        </label>
-
-        <input
-          type="text"
-          id="gate-identifier"
-          name="identifier"
-          class="gate-input"
-          autocomplete="username"
-          placeholder="Username, email, or phone"
-          required
-        >
-
-      </div>
-
-
-      <!-- ---------------------------------------------
-           PASSWORD
-           --------------------------------------------- -->
-
-      <div
-        class="gate-field"
-      >
-
-        <label
-          for="gate-password"
-        >
-          Password
-        </label>
-
-        <input
-          type="password"
-          id="gate-password"
-          name="password"
-          class="gate-input"
-          autocomplete="current-password"
-          placeholder="Enter your password"
-          required
-        >
-
-      </div>
-
-
-      <!-- ---------------------------------------------
-           FORGOT PASSWORD
-           --------------------------------------------- -->
-
-      <div
-        class="gate-forgot"
-      >
-
-        <button
-          type="button"
-          id="gate-forgot-password"
-          class="gate-text-button"
-        >
-          Forgot password?
+        <button type="button" id="door-button" class="door-button" aria-label="Approach the door">
+          <span class="door-hint"><span id="door-hint-text">Approach the door</span></span>
         </button>
+      </div></div></div>
 
+      <!-- <Start> STREET ENTRY PANEL
+           The two ways in, always visible: present credentials or register.
+           Hidden while the login card is out or the doors are opening. -->
+      <div id="street-panel" class="street-panel">
+        <div class="street-titles">
+          <span>Royal Postal Service</span>
+          <strong>Narehate</strong>
+          <em>Correspondence from somewhere that never existed.</em>
+        </div>
+        <div class="street-actions">
+          <button type="button" id="street-enter" class="wax-button street-enter">Present credentials</button>
+          <button type="button" id="street-register" class="street-register">New here? Register as a correspondent</button>
+        </div>
+      </div>
+      <!-- <Finish> STREET ENTRY PANEL -->
+
+      <!-- Login card: slides out of the brass letter slot -->
+      <div id="gate-card" class="gate-card" hidden>
+        <form id="login-form" class="card-paper" autocomplete="on" novalidate>
+          <button type="button" id="card-close" class="card-close" aria-label="Put the card back">×</button>
+          <img class="card-seal" src="/assets/icons/seal-480.webp" alt="">
+          <div class="card-eyebrow">Royal Postal Service</div>
+          <h1 class="card-title">Correspondence Gate</h1>
+          <p id="login-hint" class="card-hint" hidden></p>
+          <label class="ink-field">
+            <span>Correspondent identifier</span>
+            <input id="login-identifier" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username, email or phone" required>
+          </label>
+          <label class="ink-field">
+            <span>Password</span>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+          </label>
+          <button type="submit" id="login-submit" class="wax-button">Present credentials</button>
+          <div id="google-signin" class="google-signin" hidden></div>
+          <p id="login-status" class="card-status" aria-live="polite"></p>
+          <button type="button" id="to-register" class="ink-link">No registry entry? Request the registration form</button>
+          <details class="forgot"><summary>Forgot your password?</summary><p>Send us a chat from the Shopee account you ordered with. The clerk will give you a temporary password.</p><p lang="id">Lupa kata sandi? Kirim chat dari akun Shopee yang kamu pakai untuk memesan. Petugas akan memberi kata sandi sementara.</p></details>
+          <div class="mini-stamp" aria-hidden="true">Admitted</div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= DESK: REGISTRATION ================= -->
+    <section id="scene-desk" class="scene" data-scene="desk" aria-label="Registration desk">
+      <div class="desk-blur" aria-hidden="true"></div>
+
+      <div id="sheet" class="sheet">
+        <form id="register-form" class="sheet-form" novalidate autocomplete="on">
+          <div class="sheet-paper-head" aria-hidden="true">
+            <img src="/assets/icons/seal-480.webp" alt="">
+            <div class="sheet-paper-title">Royal Postal Service of Narehate</div>
+            <div class="sheet-paper-sub">Registration Form</div>
+          </div>
+          <label class="sheet-field" style="--x:23%;--y:54.45%;--i:0"><span>Name</span>
+            <input id="reg-name" name="name" type="text" autocomplete="name" maxlength="100" required></label>
+          <label class="sheet-field" style="--x:23%;--y:63.15%;--i:1"><span>Username</span>
+            <input id="reg-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" placeholder="optional, we can choose one"></label>
+          <label class="sheet-field" id="reg-password-field" style="--x:23%;--y:71.65%;--i:2"><span>Password</span>
+            <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="8 characters or more" required></label>
+          <label class="sheet-field" id="reg-email-field" style="--x:23%;--y:80.15%;--i:3"><span>Email</span>
+            <input id="reg-email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="150" required></label>
+          <label class="sheet-field" style="--x:57.05%;--y:54.45%;--i:4"><span>Date of birth</span>
+            <input id="reg-dob" name="dob" type="date" autocomplete="bday" required></label>
+          <label class="sheet-field" style="--x:57.05%;--y:63.15%;--i:5"><span>Gender</span>
+            <select id="reg-gender" name="gender">
+              <option value="" selected>Optional</option>
+              <option value="MALE">Male</option>
+              <option value="FEMALE">Female</option>
+              <option value="OTHER">Other</option>
+              <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+            </select></label>
+          <label class="sheet-field" style="--x:57.05%;--y:71.65%;--i:6"><span>Hobbies</span>
+            <input id="reg-hobbies" name="hobbies" type="text" maxlength="300" placeholder="optional"></label>
+          <label class="sheet-field" style="--x:57.05%;--y:80.15%;--i:7"><span>Occupation</span>
+            <input id="reg-occupation" name="occupation" type="text" maxlength="150" placeholder="optional"></label>
+
+          <button type="submit" id="reg-submit" class="sheet-accept"><span>Accept →</span></button>
+          <a class="sheet-privacy" href="/privacy.html" target="_blank" rel="noopener">Privacy · Privasi</a>
+          <p id="reg-status" class="sheet-status" aria-live="polite"></p>
+          <div id="stamp" class="stamp" aria-hidden="true">
+            <span class="stamp-top">Royal Postal Service</span>
+            <strong>Registered</strong>
+            <span id="stamp-date" class="stamp-date"></span>
+          </div>
+        </form>
       </div>
 
+      <button type="button" id="desk-back" class="brass-button brass-back">← Back to the door</button>
+    </section>
 
-      <!-- ---------------------------------------------
-           LOGIN / REGISTER
-           --------------------------------------------- -->
+    <!-- ================= LOBBY: CENTRAL OFFICE ================= -->
+    <section id="scene-lobby" class="scene" data-scene="lobby" aria-label="Central Office">
+      <div class="camera"><div class="rig"><div class="stage">
+        <img class="stage-art" src="/assets/environments/main_office.webp" alt="" draggable="false">
+        <span class="glow glow-lamp" style="left:12%;top:12%;--s:12%;--d:2.9s"></span>
+        <span class="glow glow-lamp" style="left:19.9%;top:20.2%;--s:9%;--d:3.7s"></span>
+        <span class="glow glow-lamp" style="left:46.5%;top:19.3%;--s:10%;--d:2.4s"></span>
+        <span class="glow glow-lamp" style="left:56%;top:21.7%;--s:7%;--d:4.1s"></span>
+        <span class="glow glow-lamp" style="left:97.9%;top:15.3%;--s:11%;--d:3.3s"></span>
+        <span class="glow glow-lamp" style="left:47.5%;top:46.4%;--s:9%;--d:2.7s"></span>
+        <span class="glow glow-window" style="left:69%;top:14%;--s:20%;--d:7s"></span>
 
-      <button
-        type="button"
-        id="gate-login-register"
-        class="gate-login-register"
-      >
-        LOGIN / REGISTER
-      </button>
-
-
-      <!-- ---------------------------------------------
-           AUTH STATUS
-           --------------------------------------------- -->
-
-      <div
-        id="gate-credential-status"
-        class="gate-credential-status"
-        aria-live="polite"
-      ></div>
-
-
-      
-
-
-    <!-- =================================================
-         ALTERNATIVE AUTHENTICATION
-         ================================================= -->
-
-    <div
-      class="gate-authentication-divider"
-      aria-hidden="true"
-    >
-      <span>OR</span>
-    </div>
-
-
-    <div
-      class="gate-authentication"
-    >
-
-      <div
-        id="google-signin-container"
-        class="google-signin-container"
-      ></div>
-
-
-      <div
-        id="gate-auth-status"
-        class="gate-auth-status"
-      >
-        Awaiting correspondent identification...
-      </div>
-
-    </div>
-
-
-    <!-- -----------------------------------------------
-         FOOTER NOTE
-         ----------------------------------------------- -->
-
-    <div
-      class="gate-footer"
-    >
-      Narehate Postal Service - EST . 826
-    </div>
-
-  </div>
-
-</section>
-
-<!-- ===================================================
-     <Finish> CORRESPONDENCE GATE
-     =================================================== -->
-    <!-- ===================================================
-         <Start> MAIN APPLICATION
-         =================================================== -->
-
-    <main
-      id="main-app"
-      class="main-app is-hidden"
-    >
-
-
-      <!-- ===============================================
-           <Start> APPLICATION HEADER
-           =============================================== -->
-
-      <header class="app-header">
-
-        <div class="brand">
-
-          <div class="brand-mark">
-            N
-          </div>
-
-          <div class="brand-copy">
-
-            <div class="brand-name">
-              Narehate Postal Service
-            </div>
-
-            <div class="brand-tagline">
-              Correspondence from somewhere that never existed.
-            </div>
-
-          </div>
-
+        <!-- Hotspot coordinates are Rio's calibration from the previous version. -->
+        <div id="hotspots" class="hotspots">
+          <button type="button" class="hotspot" data-room="map" style="left:0%;top:15%;width:24%;height:70%"><span class="plaque">Map Room</span></button>
+          <button type="button" class="hotspot" data-room="teller" style="left:67%;top:15%;width:43%;height:50%"><span class="plaque">Teller</span></button>
+          <button type="button" class="hotspot" data-room="archives" style="left:15%;top:20%;width:20%;height:31%"><span class="plaque">Archives</span></button>
+          <button type="button" class="hotspot" data-room="notices" style="left:49%;top:20%;width:15%;height:22%"><span class="plaque">Notice Board</span></button>
+          <button type="button" class="hotspot" data-room="museum" style="left:29%;top:20%;width:15%;height:31%"><span class="plaque">Museum</span></button>
+          <button type="button" class="hotspot" data-room="dispatch" style="left:38%;top:40%;width:15%;height:35%"><span class="plaque">Central Dispatch</span></button>
         </div>
+      </div></div></div>
 
-
-        <div class="header-status">
-
-          <span
-            class="status-dot"
-            id="server-status-dot"
-          ></span>
-
-          <span id="server-status">
-            Connecting
-          </span>
-
+      <!-- <Start> LOBBY HEADER -->
+      <header class="lobby-header">
+        <div class="lobby-brand"><span>Narehate Postal Service</span><strong>Central Office</strong><em class="lobby-motto">We do not tell the stories. We deliver them.</em><p class="lobby-guide">Choose a room in the office, or open the Rooms list under your name. Drag to look around.</p></div>
+        <!-- <Start> ACCOUNT MENU -->
+        <div class="lobby-who ui on-dark">
+          <button type="button" id="account-button" class="account-button" aria-label="Your account" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu">
+            <span id="account-initial" class="account-avatar" aria-hidden="true">C</span>
+            <span id="lobby-greeting" class="account-name">Correspondent</span>
+            <svg class="account-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            <span id="account-dot" class="account-dot" hidden></span>
+          </button>
+          <div id="account-menu" class="account-menu ui on-dark ui-glass" role="menu" aria-label="Your account" hidden>
+            <div class="account-id">
+              <strong id="account-fullname" class="ui-title">Correspondent</strong>
+              <span id="account-handle" class="ui-muted"></span>
+            </div>
+            <hr class="ui-rule is-ornate">
+            <button type="button" role="menuitem" class="account-item" data-go="mail"><span>My Mail</span><span id="account-unread" class="account-count" hidden></span></button>
+            <button type="button" role="menuitem" class="account-item" data-go="subscription"><span>Subscription</span></button>
+            <button type="button" role="menuitem" class="account-item" data-go="dispatch"><span>Dispatch</span></button>
+            <button type="button" role="menuitem" class="account-item" data-go="details"><span>My details</span></button>
+            <hr class="ui-rule">
+            <p class="account-group">Rooms</p>
+            <div id="account-rooms"></div>
+            <hr class="ui-rule">
+            <a role="menuitem" class="account-item" href="/privacy.html" target="_blank" rel="noopener"><span>Privacy</span></a>
+            <button type="button" role="menuitem" id="leave-button" class="account-item is-signout"><span>Sign out</span></button>
+          </div>
         </div>
-
+        <!-- <Finish> ACCOUNT MENU -->
       </header>
-
-      <!-- ===============================================
-           <Finish> APPLICATION HEADER
-           =============================================== -->
-
-
-      <!-- =====================================================
-     <Start> APPLICATION CONTENT
-     -----------------------------------------------------
-     Full-screen interactive environment.
-
-     Central Office sekarang merupakan satu environment
-     utuh. Navigasi dilakukan melalui invisible hotspots.
-     ===================================================== -->
-
-<section
-  id="application-content"
-  class="application-content"
->
-
-
-  <Start>
-
-<!-- =====================================================
-     ENVIRONMENT SYSTEM
-     -----------------------------------------------------
-     Semua environment Narehate berada dalam satu layer.
-
-     Environment:
-     - door
-     - registration
-     - central-office
-     ===================================================== -->
-
-
-<!-- ===================================================
-     <Start> DOOR ENVIRONMENT
-     ---------------------------------------------------
-     Gateway sebelum memasuki Narehate.
-     Background akan dipasang setelah asset tersedia.
-     =================================================== -->
-
-<section
-  id="door-environment"
-  class="environment-view environment-door is-hidden"
->
-
-  <!-- ===============================================
-       BACKGROUND ARTWORK
-       =============================================== -->
-
-  <div
-    id="door-background"
-    class="environment-background"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ===============================================
-       ATMOSPHERE
-       =============================================== -->
-
-  <div
-    class="environment-atmosphere"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ===============================================
-       DOOR CONTENT
-       =============================================== -->
-
-  <div
-    class="door-content"
-  >
-
-    <div
-      class="door-eyebrow"
-    >
-      NAREHATE POSTAL SERVICE
-    </div>
-
-
-    <div
-      class="door-title"
-    >
-      THE POST OFFICE
-    </div>
-
-
-    <div
-      class="door-description"
-    >
-      Correspondence from somewhere
-      that never existed.
-    </div>
-
-
-    <button
-      type="button"
-      id="enter-narehate"
-      class="door-enter-button"
-    >
-      ENTER
-    </button>
-
-  </div>
-
-</section>
-
-<!-- ===================================================
-     <Finish> DOOR ENVIRONMENT
-     =================================================== -->
-
-
-<!-- ===================================================
-     <Start> REGISTRATION ENVIRONMENT
-     ---------------------------------------------------
-     Environment khusus untuk correspondent baru.
-     =================================================== -->
-
-<section
-  id="registration-environment"
-  class="environment-view environment-registration is-hidden"
->
-
-  <!-- ===============================================
-       BACKGROUND ARTWORK
-       =============================================== -->
-
-  <div
-    id="registration-background"
-    class="environment-background"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ===============================================
-       ATMOSPHERE
-       =============================================== -->
-
-  <div
-    class="environment-atmosphere"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ===============================================
-       REGISTRATION CONTENT
-       =============================================== -->
-
-  <div
-    class="registration-content"
-  >
-
-    <div
-      class="registration-heading"
-    >
-
-      <div
-        class="registration-eyebrow"
-      >
-        CORRESPONDENT REGISTRY
-      </div>
-
-
-      <h1
-        class="registration-title"
-      >
-        Become a Correspondent
-      </h1>
-
-
-      <p
-        class="registration-description"
-      >
-        Narehate keeps a record of everyone
-        who receives its correspondence.
-      </p>
-
-    </div>
-
-
-    <!-- =============================================
-         REGISTRATION FORM
-         ============================================= -->
-
-    <form
-      id="registration-form"
-      class="registration-form"
-    >
-
-      <!-- -------------------------------------------
-           USERNAME
-           ------------------------------------------- -->
-
-      <div
-        class="registration-field"
-      >
-
-        <label
-          for="registration-username"
-        >
-          Correspondent Name
-        </label>
-
-        <input
-          type="text"
-          id="registration-username"
-          name="username"
-          autocomplete="username"
-          placeholder="yourname"
-          minlength="3"
-          maxlength="24"
-          pattern="[a-z0-9_.]{3,24}"
-          required
-        >
-
-        <div
-          class="registration-hint"
-        >
-          3–24 characters · lowercase letters,
-          numbers, underscore or period.
-        </div>
-
-      </div>
-
-
-      <!-- -------------------------------------------
-           DISPLAY NAME
-           ------------------------------------------- -->
-
-      <div
-        class="registration-field"
-      >
-
-        <label
-          for="registration-display-name"
-        >
-          Display Name
-        </label>
-
-        <input
-          type="text"
-          id="registration-display-name"
-          name="displayName"
-          maxlength="80"
-          autocomplete="name"
-          placeholder="Your name"
-          required
-        >
-
-      </div>
-
-
-      <!-- -------------------------------------------
-           POSTAL NAME
-           ------------------------------------------- -->
-
-      <div
-        class="registration-field"
-      >
-
-        <label
-          for="registration-postal-name"
-        >
-          Postal Name
-        </label>
-
-        <input
-          type="text"
-          id="registration-postal-name"
-          name="postalName"
-          maxlength="80"
-          placeholder="Name used for correspondence"
-          required
-        >
-
-      </div>
-
-
-      <!-- -------------------------------------------
-           COUNTRY
-           ------------------------------------------- -->
-
-      <div
-        class="registration-field"
-      >
-
-        <label
-          for="registration-country"
-        >
-          Country
-        </label>
-
-        <input
-          type="text"
-          id="registration-country"
-          name="country"
-          maxlength="80"
-          autocomplete="country-name"
-          placeholder="Country"
-        >
-
-      </div>
-
-
-      <!-- -------------------------------------------
-           ADDRESS
-           ------------------------------------------- -->
-
-      <div
-        class="registration-field"
-      >
-
-        <label
-          for="registration-address"
-        >
-          Postal Address
-        </label>
-
-        <textarea
-          id="registration-address"
-          name="address"
-          rows="3"
-          maxlength="300"
-          autocomplete="street-address"
-          placeholder="Where Narehate may send correspondence"
-        ></textarea>
-
-      </div>
-
-
-      <!-- -------------------------------------------
-           SUBMIT
-           ------------------------------------------- -->
-
-      <button
-        type="submit"
-        id="registration-submit"
-        class="registration-submit"
-      >
-        REGISTER AS CORRESPONDENT
-      </button>
-
-
-      <!-- -------------------------------------------
-           STATUS
-           ------------------------------------------- -->
-
-      <div
-        id="registration-status"
-        class="registration-status"
-        aria-live="polite"
-      ></div>
-
-    </form>
-
-  </div>
-
-</section>
-
-<!-- ===================================================
-     <Finish> REGISTRATION ENVIRONMENT
-     =================================================== -->
-
-
-<!-- ===================================================
-     <Start> CENTRAL OFFICE ENVIRONMENT
-     ---------------------------------------------------
-     Central Office yang sudah dikalibrasi.
-
-     IMPORTANT:
-     Hotspot TIDAK DIUBAH.
-     =================================================== -->
-
-<section
-  id="environment-view"
-  class="environment-view"
->
-
-  <!-- <Start> BLOCK 61 — CENTRAL OFFICE ARTWORK -->
-
-<!-- ===============================================
-     BACKGROUND ARTWORK
-     ------------------------------------------------
-     Artwork utama Central Office menggunakan elemen
-     IMG fullscreen agar tidak bergantung pada CSS
-     background rendering.
-     =============================================== -->
-
-<img
-  id="environment-background"
-  class="environment-background"
-  src="/assets/environments/main_office.webp"
-  alt=""
-  aria-hidden="true"
-/>
-
-<!-- <Finish> BLOCK 61 — CENTRAL OFFICE ARTWORK -->
-
-  <!-- ===============================================
-       ATMOSPHERE LAYER
-       =============================================== -->
-
-  <div
-    class="environment-atmosphere"
-    aria-hidden="true"
-  ></div>
-
-
-  <!-- ===============================================
-       ENVIRONMENT HOTSPOTS
-       ------------------------------------------------
-       CALIBRATION LOCKED
-       Jangan ubah koordinat hotspot pada tahap ini.
-       =============================================== -->
-
-  <div
-    id="environment-hotspots"
-    class="environment-hotspots"
-  >
-
-
-    <!-- =================================================
-         MAP ROOM
-         ================================================= -->
-
-    <button
-      type="button"
-      class="environment-hotspot"
-      data-room="map"
-      aria-label="Map Room"
-
-      style="
-        left: 0%;
-        top: 15%;
-        width: 24%;
-        height: 70%;
-      "
-    >
-
-      <span class="hotspot-indicator"></span>
-
-      <span class="hotspot-label">
-        Map Room
-      </span>
-
-    </button>
-
-
-    <!-- =================================================
-         TELLER
-         ================================================= -->
-
-    <button
-      type="button"
-      class="environment-hotspot"
-      data-room="teller"
-      aria-label="Teller"
-
-      style="
-        left: 67%;
-        top: 15%;
-        width: 43%;
-        height: 50%;
-      "
-    >
-
-      <span class="hotspot-indicator"></span>
-
-      <span class="hotspot-label">
-        Teller
-      </span>
-
-    </button>
-
-
-    <!-- =================================================
-         ARCHIVES
-         ================================================= -->
-
-    <button
-      type="button"
-      class="environment-hotspot"
-      data-room="archives"
-      aria-label="Archives"
-
-      style="
-        left: 15%;
-        top: 20%;
-        width: 20%;
-        height: 31%;
-      "
-    >
-
-      <span class="hotspot-indicator"></span>
-
-      <span class="hotspot-label">
-        Archives
-      </span>
-
-    </button>
-
-
-    <!-- =================================================
-         NOTICE BOARD
-         ================================================= -->
-
-    <button
-      type="button"
-      class="environment-hotspot"
-      data-room="notices"
-      aria-label="Notice Board"
-
-      style="
-        left: 49%;
-        top: 20%;
-        width: 15%;
-        height: 22%;
-      "
-    >
-
-      <span class="hotspot-indicator"></span>
-
-      <span class="hotspot-label">
-        Notice Board
-      </span>
-
-    </button>
-
-
-    <!-- <Start> BLOCK 63 — POSTAL MUSEUM HOTSPOT -->
-
-<!-- =================================================
-     POSTAL MUSEUM
-     -------------------------------------------------
-     Target:
-     meja kecil di belakang central desk.
-
-     Posisi:
-     - lebih ke kiri
-     - lebih ke atas
-     - area lebih kecil
-     ================================================= -->
-
-<button
-  type="button"
-  class="environment-hotspot"
-  data-room="museum"
-  aria-label="Postal Museum"
-
-  style="
-    left: 29%;
-    top: 20%;
-    width: 15%;
-    height: 31%;
-  "
->
-
-  <span class="hotspot-indicator"></span>
-
-  <span class="hotspot-label">
-    Postal Museum
-  </span>
-
-</button>
-
-<!-- <Finish> BLOCK 63 — POSTAL MUSEUM HOTSPOT -->
-
-
-    <!-- =================================================
-         CENTRAL DISPATCH
-         ================================================= -->
-
-    <button
-      type="button"
-      class="environment-hotspot"
-      data-room="dispatch"
-      aria-label="Central Dispatch"
-
-      style="
-        left: 38%;
-        top: 40%;
-        width: 15%;
-        height: 35%;
-      "
-    >
-
-      <span class="hotspot-indicator"></span>
-
-      <span class="hotspot-label">
-        Central Dispatch
-      </span>
-
-    </button>
-
-
-  </div>
-
-
-<!-- ===============================================
-     MOBILE OFFICE NAVIGATION
-     ------------------------------------------------
-     Desktop:
-       Hotspot based
-
-     Mobile:
-       Button based
-
-     Menu ini otomatis aktif melalui CSS
-     pada viewport mobile.
-     =============================================== -->
-
-<div
-  id="mobile-office-navigation"
-  class="mobile-office-navigation"
->
-
-  <div class="mobile-office-navigation-inner">
-
-    <div class="mobile-office-navigation-header">
-      <span class="mobile-office-navigation-eyebrow">
-        NAREHATE POSTAL SERVICE
-      </span>
-
-      <span class="mobile-office-navigation-title">
-        CENTRAL OFFICE
-      </span>
-    </div>
-
-
-    <div
-      id="mobile-office-menu"
-      class="mobile-office-menu"
-    >
-      <!-- Buttons generated automatically
-           from Central Office hotspots -->
-    </div>
-
-  </div>
-
-</div>
-
-
-  <!-- ===============================================
-       ENVIRONMENT HEADER
-       =============================================== -->
-
-  <div
-    class="environment-header"
-  >
-
-    <div
-      class="environment-brand"
-    >
-
-      <div
-        class="environment-brand-name"
-      >
-        NAREHATE POSTAL SERVICE
-      </div>
-
-      <div
-        class="environment-brand-subtitle"
-      >
-        CENTRAL OFFICE
-      </div>
-
-    </div>
-
-
-    <div
-      id="environment-correspondent"
-      class="environment-correspondent"
-    >
-      VISITOR
-    </div>
-
-  </div>
-
-
-  <!-- ===============================================
-       ENVIRONMENT FOOTER
-       =============================================== -->
-
-  <div
-    class="environment-footer"
-  >
-
-    <span>
-      CENTRAL OFFICE
-    </span>
-
-    <span>
-      NAREHATE POSTAL SERVICE
-    </span>
-
-  </div>
-
-</section>
-
-<!-- ===================================================
-     <Start> ROOM VIEW
-     ---------------------------------------------------
-     External room environment.
-     
-     Setiap room dapat memiliki HTML/CSS/JS sendiri
-     di dalam folder rooms/.
-     =================================================== -->
-
-<section
-  id="room-view"
-  class="room-view is-hidden"
->
-
-  <!-- =================================================
-       <Start> ROOM TOPBAR
-       ================================================= -->
-
-  <div class="room-topbar">
-
-    <button
-      type="button"
-      id="back-to-office"
-      class="back-button"
-    >
-      ← Central Office
-    </button>
-
-    <div
-      id="room-status"
-      class="room-status"
-    >
-      ROOM
-    </div>
-
-  </div>
-
-  <!-- =================================================
-       <Finish> ROOM TOPBAR
-       ================================================= -->
-
-
-  <!-- =================================================
-       <Start> EXTERNAL ROOM CONTENT
-       -------------------------------------------------
-       Room HTML akan dimuat ke dalam iframe ini.
-       ================================================= -->
-
-  <div
-    id="room-content"
-    class="room-content"
-  ></div>
-
-  <!-- =================================================
-       <Finish> EXTERNAL ROOM CONTENT
-       ================================================= -->
-
-</section>
-
-<!-- ===================================================
-     <Finish> ROOM VIEW
-     ================================================= -->
-
-
-  <!-- ===================================================
-       <Start> DEVELOPMENT PANEL
-       =================================================== -->
-
-  <div
-    id="development-panel"
-    class="development-panel"
-  >
-
-    <div class="development-title">
-      SYSTEM
-    </div>
-
-    <div class="development-row">
-
-      <span>
-        Application
-      </span>
-
-      <strong id="debug-app-name">
-        —
-      </strong>
-
-    </div>
-
-    <div class="development-row">
-
-      <span>
-        Version
-      </span>
-
-      <strong id="debug-app-version">
-        —
-      </strong>
-
-    </div>
-
-    <div class="development-row">
-
-      <span>
-        Server
-      </span>
-
-      <strong id="debug-server">
-        —
-      </strong>
-
-    </div>
-
-    <div class="development-row">
-
-      <span>
-        Identity
-      </span>
-
-      <strong id="debug-identity">
-        —
-      </strong>
-
-    </div>
-
-  </div>
-
-</section>
-
-<!-- =====================================================
-     <Finish> APPLICATION CONTENT
-     ===================================================== -->
-
-
-      <!-- ===============================================
-           <Start> APPLICATION FOOTER
-           =============================================== -->
-
-      <footer class="app-footer">
-
-        <span>
-          Narehate Postal Service
-        </span>
-
-        <span>
-          EST. —
-        </span>
-
-      </footer>
-
-      <!-- ===============================================
-           <Finish> APPLICATION FOOTER
-           =============================================== -->
-
-
-    </main>
-
-    <!-- ===================================================
-         <Finish> MAIN APPLICATION
-         =================================================== -->
-
-
-  </div>
-
-  <!-- =====================================================
-       <Finish> APPLICATION ROOT
-       ===================================================== -->
-
-
-  <!-- =====================================================
-       <Start> JAVASCRIPT
-       ===================================================== -->
-
-  <script src="app.js"></script>
-
-  <!-- =====================================================
-       <Finish> JAVASCRIPT
-       ===================================================== -->
-
-
+      <!-- <Finish> LOBBY HEADER -->
+
+      <div id="lobby-hint" class="lobby-hint" aria-hidden="true">Drag to look around</div>
+
+      <!-- <Start> ROOM DOCK
+           Every room in one row at the bottom (swipe it on a phone).
+           Choosing a room turns the lobby toward it, then walks in. -->
+      <nav id="room-dock" class="room-dock" aria-label="Rooms of the Central Office">
+        <ol id="dock-list" class="dock-list"></ol>
+      </nav>
+      <!-- <Finish> ROOM DOCK -->
+      <!-- <Start> FOOTER ROOM LINKS: filled by world.js -->
+      <div id="lobby-links" class="lobby-links"></div>
+      <!-- <Finish> FOOTER ROOM LINKS -->
+    </section>
+
+    <!-- ================= ROOM ================= -->
+    <section id="scene-room" class="scene" data-scene="room" aria-label="Room">
+      <div id="room-holder" class="room-holder"></div>
+      <button type="button" id="room-back" class="brass-button brass-back">← Central Office</button>
+    </section>
+
+  </main>
+
+  <!-- ================= ATMOSPHERE: dust in the air, light flash between scenes ================= -->
+  <canvas id="dust" class="dust" aria-hidden="true"></canvas>
+  <div id="flash" class="flash" aria-hidden="true"></div>
+
+  <script src="/world.js"></script>
 </body>
-
 </html>

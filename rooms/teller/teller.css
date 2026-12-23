@@ -1446,137 +1446,37 @@ button {
    ============================================================= */
 
 
+/* TELLER SERVICE PANEL moved to ledger.css */
+
 /* =============================================================
-   <Start> TELLER SERVICE PANEL
+   <Start> PHONE READABILITY AND IMMERSION PATCH
+   Phones: text you can read without zooming, a back button
+   your thumb can hit, and the counter slowly breathing behind
+   the cards so the room feels alive.
    ============================================================= */
-
-.teller-panel {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(10, 8, 6, 0.62);
-  backdrop-filter: blur(4px);
+@media (max-width: 700px) {
+  .teller-eyebrow { font-size: 10px; }
+  .teller-department, .room-label { font-size: 9px; }
+  .counter-introduction { font-size: 14px; }
+  .teller-service { padding: 15px 16px; }
+  .service-name { font-size: 18px; }
+  .service-description { font-size: 13px; line-height: 1.45; }
+  .teller-notice { font-size: 12px; }
+  .teller-footer-copy { font-size: 9px; }
+  .back-button {
+    font-size: 11px; min-height: 44px; padding: 12px 16px;
+    border: 1px solid rgba(238, 225, 206, 0.35); border-radius: 30px;
+    background: rgba(18, 15, 12, 0.6); color: var(--paper-soft);
+  }
+  .teller-background { animation: teller-background-arrival 1200ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards, teller-phone-drift 26s ease-in-out 1400ms infinite alternate; }
 }
-
-.teller-panel[hidden] { display: none; }
-
-.teller-panel-card {
-  width: min(620px, 100%);
-  max-height: min(86vh, 760px);
-  display: flex;
-  flex-direction: column;
-  background: var(--glass-strong);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+@keyframes teller-phone-drift {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.08) translate3d(-3%, -1%, 0); }
 }
-
-.teller-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--line);
+@media (prefers-reduced-motion: reduce) {
+  .teller-background { animation: none; opacity: 1; transform: none; }
 }
-
-.teller-panel-title {
-  margin: 0;
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.teller-panel-close {
-  border: 0;
-  background: transparent;
-  color: var(--paper);
-  font-size: 1.6rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.teller-panel-body {
-  padding: 18px 20px 22px;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.teller-panel-note { color: var(--paper-soft); line-height: 1.55; margin: 0 0 14px; }
-.teller-panel-error { color: #f2b8a2; line-height: 1.5; margin: 0 0 14px; }
-
-.teller-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-
-.teller-list-item {
-  width: 100%;
-  display: grid;
-  gap: 4px;
-  text-align: left;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--glass);
-  color: var(--paper);
-  font: inherit;
-  cursor: pointer;
-}
-
-.teller-list-item.is-static { cursor: default; }
-.teller-list-item.is-unread { border-color: var(--paper-soft); }
-.teller-list-item.is-unread .teller-list-title::after { content: ' ●'; font-size: 0.7em; }
-
-.teller-list-meta { font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-faint); }
-.teller-list-title { font-size: 1rem; }
-
-.teller-letter-title { margin: 6px 0 4px; font-size: 1.3rem; }
-.teller-letter-from { margin: 0 0 14px; color: var(--paper-soft); font-style: italic; }
-
-.teller-letter-body {
-  white-space: pre-wrap;
-  line-height: 1.75;
-  padding: 18px;
-  margin-bottom: 16px;
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: Georgia, 'Times New Roman', serif;
-}
-
-.teller-form { display: grid; gap: 12px; }
-.teller-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; margin: 0; }
-.teller-fieldset[hidden] { display: none; }
-.teller-fieldset legend { padding: 0 6px; color: var(--paper-soft); font-size: 0.85rem; }
-
-.teller-field { display: grid; gap: 4px; font-size: 0.85rem; color: var(--paper-soft); }
-
-.teller-field input,
-.teller-field select {
-  font: inherit;
-  font-size: 16px; /* stops iPhone zoom */
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--paper);
-}
-
-.teller-panel-button {
-  justify-self: start;
-  margin-top: 4px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--paper-soft);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.teller-panel-button.is-quiet { background: transparent; color: var(--paper-soft); border-color: var(--line); margin-top: 16px; }
-
 /* =============================================================
-   <Finish> TELLER SERVICE PANEL
+   <Finish> PHONE READABILITY AND IMMERSION PATCH
    ============================================================= */

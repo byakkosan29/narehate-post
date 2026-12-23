@@ -784,6 +784,13 @@
     const clientId = state.config.googleClientId;
     const holder = $('google-signin');
     if (!clientId) { holder.hidden = true; return; }
+    // Fetched only when a client ID is set: it is bigger than the site's own code.
+    if (!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')) {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      document.head.appendChild(script);
+    }
     let tries = 0;
     (function init() {
       if (!(window.google && google.accounts && google.accounts.id)) {

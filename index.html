@@ -15,6 +15,16 @@
   <title>Narehate Postal Service</title>
   <meta name="theme-color" content="#17130f">
   <meta name="description" content="Correspondence from somewhere that never existed.">
+  <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-180.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="canonical" href="https://narehate-post.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Narehate Postal Service">
+  <meta property="og:description" content="A monthly letter from a town that never existed.">
+  <meta property="og:url" content="https://narehate-post.pages.dev/">
+  <meta property="og:image" content="https://narehate-post.pages.dev/assets/icons/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" as="image" href="/assets/environments/door.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,6 +142,7 @@
             <input id="reg-occupation" name="occupation" type="text" maxlength="150" placeholder="optional"></label>
 
           <button type="submit" id="reg-submit" class="sheet-accept"><span>Accept →</span></button>
+          <a class="sheet-privacy" href="/privacy" target="_blank" rel="noopener">Privacy · Privasi</a>
           <p id="reg-status" class="sheet-status" aria-live="polite"></p>
           <div id="stamp" class="stamp" aria-hidden="true">
             <span class="stamp-top">Royal Postal Service</span>
@@ -192,6 +203,7 @@
             <p class="account-group">Rooms</p>
             <div id="account-rooms"></div>
             <hr class="ui-rule">
+            <a role="menuitem" class="account-item" href="/privacy" target="_blank" rel="noopener"><span>Privacy</span></a>
             <button type="button" role="menuitem" id="leave-button" class="account-item is-signout"><span>Sign out</span></button>
           </div>
         </div>

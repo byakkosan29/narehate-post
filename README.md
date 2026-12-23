@@ -2,7 +2,7 @@
 
 *Correspondence from somewhere that never existed.*
 
-A monthly subscription letter from the fictional town of Narehate. Readers walk into the post office, sign up at the **Teller**, and every month a new issue of letters lands in their **My Mail** by email, by paper post, or both.
+A monthly subscription letter from the fictional town of Narehate. Readers walk into the post office, sign up at the **Teller**, and every month a new issue arrives as a paper letter, with a sealed copy in **My Mail** that opens when the paper one arrives.
 
 This repo replaces the old Google Apps Script version (`Narehate_DB` + the `Narehate DB` spreadsheet). It runs entirely on **Cloudflare Pages** at narehate-post.pages.dev:
 
@@ -75,8 +75,8 @@ Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `f
 | --- | --- |
 | Public | `status`, `config`, `time`, `version`, `notices`, `centralofficebackground` |
 | Sign-in (same names as the Apps Script) | `auth`, `user`, `register`, `credentiallogin`, `credentialregister`, `sessionvalidate`, `sessionlogout` |
-| Reader (needs `sessionToken`) | `subscriptionget`, `subscriptionstart`, `subscriptioncancel`, `addresssave`, `mymail`, `letterread`, `mydispatches` |
-| Admin (needs header `X-Admin-Token`) | `adminoverview`, `adminissues`, `adminissuesave`, `adminlettersave`, `adminsubscriptions`, `adminsubscriptionstatus`, `adminprepareissue`, `adminoutbox`, `adminsendqueued`, `admindispatches`, `admindispatchupdate`, `adminnoticesave` |
+| Reader (needs `sessionToken`) | `subscriptionget`, `mymail`, `letterread`, `mydispatches`, `mydata`, `accountdelete`, plus orders, profile and password actions (`functions/api/[[path]].js` is the full list) |
+| Admin (needs header `X-Admin-Token`) | `staffclaim` (needs `ownerKey`), `adminoverview`, `adminissues`, `adminissuesave`, `adminlettersave`, `adminsubscriptions`, `adminsubscriptionstatus`, `adminprepareissue`, `adminoutbox`, `adminsendqueued`, `admindispatches`, `admindispatchupdate`, `adminnoticesave` |
 
 ## What changed from the Apps Script version
 
@@ -87,12 +87,29 @@ Want a different service (Brevo, Mailgun, Postmark…)? Only `sendEmail()` in `f
 - The old test accounts in the spreadsheet were **not** copied. Everyone signs up fresh.
 - The original Apps Script source is not in this public repo; it is kept in Rio's private `narehate` repo.
 
+## Safety limits
+
+- Wrong passwords, sign-ups, wrong owner keys and order-number guesses are limited per 15 minutes (`functions/_lib/limits.js`).
+- Changing a password signs out every other device. The last active staff account cannot be removed.
+- Security headers are in `_headers`. The privacy page is `privacy.html`; keep it true when you start collecting something new.
+
+## Release checklist
+
+1. `npm test` passes (Node 22.13 or newer; GitHub runs it on every pull request).
+2. Try the preview at redesign.narehate-post.pages.dev on a phone.
+3. In Cloudflare, set `ADMIN_TOKEN` (long and random) for **Production** and for **Preview**.
+4. Merge into `main`, then open `/api/status`.
+5. Register your own account, open `/admin/`, and claim staff with the owner key.
+6. In *Site settings*, fill in the Shopee links and prices.
+7. Read `/privacy` and correct anything that is not how you work.
+
 ## Local development (optional)
 
 ```bash
 npm i -g wrangler
 printf 'ADMIN_TOKEN=a-long-local-token-123\n' > .dev.vars
 wrangler pages dev
+npm test
 ```
 
 Don't commit `.dev.vars` (it is in `.gitignore`).
@@ -118,7 +135,7 @@ Everything is checked on the server against `ADMIN_TOKEN`. The extra actions liv
 - New tables and columns (`orders`, `users.shopee_username`, `users.nudges_hidden`, `archives.unlocked_at`, `letters.audio_url` for later) are added automatically on first run.
 
 ### Staff Room: easier jobs (branch `redesign`)
-- Sign in at `/admin/` with a reader account flagged as staff. The first account to press "Make this account staff" becomes the keeper; after that, staff are added in Correspondents. `ADMIN_TOKEN` is now optional.
+- Sign in at `/admin/` with a reader account flagged as staff. To make the first keeper, type the owner key (`ADMIN_TOKEN`) next to "Make this account staff"; after that, staff are added in Correspondents.
 - Press **N** or **+ New** anywhere to add an issue, letter, notice, character or place. The home screen lists what needs doing before the next issue day.
 - Issues have a steps strip, a whole-issue preview and a publish checklist. Letters autosave in the browser and can be recovered; issues and letters can be duplicated; characters and places can be added from inside the letter editor.
 - Cover pictures are resized in the browser and stored in the database (table `images`, served from `/api/image?id=...`). Only staff can upload.

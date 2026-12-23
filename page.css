@@ -1,0 +1,10 @@
+/* Plain paper pages outside the world: privacy and "not found". */
+body { margin: 0; min-height: 100vh; background: #0b0907; color: #f1eadf; font: 18px/1.6 'EB Garamond', Georgia, serif; }
+main { max-width: 640px; margin: 0 auto; padding: 56px 20px 80px; }
+h1, h2 { font-family: Cinzel, Georgia, serif; letter-spacing: 0.06em; line-height: 1.25; }
+h1 { font-size: 30px; }
+h2 { font-size: 20px; margin-top: 36px; }
+a { color: #e2c48c; }
+a:focus-visible { outline: 2px solid #e2c48c; outline-offset: 3px; }
+.kicker { font-variant-caps: all-small-caps; letter-spacing: 0.18em; color: #c9b894; }
+.lang { border-top: 1px solid rgba(226, 196, 140, 0.3); margin-top: 48px; }

@@ -854,3 +854,7 @@ a.room-link:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 3
   .notice-board.has-next { top: 384px; bottom: 124px; max-height: none; transform: translateX(-50%); align-content: flex-start; padding-top: 14px; }
 }
 /* <Finish> PHONE: Notice Board */
+
+/* <Start> PRIVACY LINK on the registration sheet */
+.sheet-privacy { display: block; margin-top: 8px; text-align: center; font-family: var(--ui-text); font-size: 0.95rem; color: #4a2418; padding: 4px; }
+/* <Finish> PRIVACY LINK */

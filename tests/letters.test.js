@@ -86,3 +86,17 @@ test('a reader can take a copy of their data and delete the account', async () =
   const b = await reader(env);
   assert.equal((await call(env, 'ordersubmit', { sessionToken: b.token, shopeeOrder: copy.orders[0].shopee_order })).status, 400);
 });
+
+test('a "not matched" order number can be sent again', async () => {
+  const env = freshEnv();
+  const a = await reader(env);
+  const b = await reader(env);
+  const send = (who) => call(env, 'ordersubmit', { sessionToken: who.token, shopeeOrder: 'RETRY123456', product: 'BUNDLE3' });
+  await send(a);
+  const first = (await admin(env, 'adminorders')).body.orders[0];
+  await admin(env, 'adminorderdecide', { orderId: first.order_id, decision: 'REJECT', note: 'not found yet' });
+  assert.equal((await send(b)).status, 200);
+  const again = (await admin(env, 'adminorders')).body.orders;
+  assert.deepEqual([again.length, again[0].status, again[0].correspondent_id, again[0].note], [1, 'PENDING', b.id, null]);
+  assert.equal((await send(a)).status, 400, 'a waiting number stays taken');
+});

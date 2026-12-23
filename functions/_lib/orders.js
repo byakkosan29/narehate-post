@@ -85,17 +85,19 @@ export async function submitOrder(env, user, input = {}) {
   const db = await getDb(env);
   const shopee = cleanOrderNo(input.shopeeOrder);
   const product = PRODUCTS[str(input.product, 20).toUpperCase()] ? str(input.product, 20).toUpperCase() : null;
-  const taken = await db.prepare('SELECT correspondent_id FROM orders WHERE shopee_order = ?1').bind(shopee).first();
-  if (taken) {
+  const taken = await db.prepare('SELECT order_id, correspondent_id, status FROM orders WHERE shopee_order = ?1').bind(shopee).first();
+  if (taken && taken.status !== 'REJECTED') {
     throw new ApiError(taken.correspondent_id === user.CORRESPONDENT_ID
       ? 'You have already sent this order number. The clerk will confirm it soon.'
       : 'This order number is already registered to another correspondent. If it is yours, write to the post office.');
   }
   const pending = await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE correspondent_id = ?1 AND status = 'PENDING'").bind(user.CORRESPONDENT_ID).first();
   if (Number(pending && pending.n) >= 5) throw new ApiError('You have several orders waiting already. Please wait for the clerk to confirm them.');
-  await db.prepare(
-    "INSERT INTO orders (order_id, correspondent_id, shopee_order, product, status, created_at) VALUES (?1, ?2, ?3, ?4, 'PENDING', ?5)"
-  ).bind(newId('ORD'), user.CORRESPONDENT_ID, shopee, product, nowIso()).run();
+  // A "not matched" number can be sent again (a typo, or the clerk could not see it yet).
+  const save = taken
+    ? "UPDATE orders SET order_id = ?1, correspondent_id = ?2, shopee_order = ?3, product = ?4, status = 'PENDING', created_at = ?5, note = NULL, decided_at = NULL WHERE shopee_order = ?3 AND status = 'REJECTED'"
+    : "INSERT INTO orders (order_id, correspondent_id, shopee_order, product, status, created_at) VALUES (?1, ?2, ?3, ?4, 'PENDING', ?5)";
+  await db.prepare(save).bind(newId('ORD'), user.CORRESPONDENT_ID, shopee, product, nowIso()).run();
   return getMyLetters(env, user);
 }
 
@@ -194,7 +196,7 @@ export async function adminDecideOrder(env, input = {}) {
   if (order.status !== 'PENDING') throw new ApiError('This order was already ' + order.status.toLowerCase() + '.', 409);
   const now = nowIso();
   if (str(input.decision, 10).toUpperCase() === 'REJECT') {
-    await db.prepare("UPDATE orders SET status = 'REJECTED', note = ?1, decided_at = ?2 WHERE order_id = ?3")
+    await db.prepare("UPDATE orders SET status = 'REJECTED', note = ?1, decided_at = ?2 WHERE order_id = ?3 AND status = 'PENDING'")
       .bind(str(input.note, 300) || null, now, order.order_id).run();
     return adminListOrders(env);
   }
@@ -229,7 +231,13 @@ export async function adminDecideOrder(env, input = {}) {
       'Your letters are booked',
       'Dear ' + user.name + ',\n\nThe Central Office has confirmed your Shopee order ' + order.shopee_order + '.\nYour letters are booked from ' + monthLabel(from) + ' to ' + monthLabel(to) + '.\n\nWith regards,\nNarehate Postal Service', now));
   }
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    // The months were not booked: put the order back so it can be confirmed again.
+    await db.prepare("UPDATE orders SET status = 'PENDING', decided_at = NULL WHERE order_id = ?1").bind(order.order_id).run();
+    throw error;
+  }
   return adminListOrders(env);
 }
 /* <Finish> SHOPEE ORDERS + SEALED LETTERS */

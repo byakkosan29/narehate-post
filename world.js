@@ -1277,6 +1277,7 @@
       await wait(750);
       await roomReady;
       state.room = key;
+      nameTab(key);
       scenes.room.classList.remove('is-settled');
       buzz(12);
       show('room');
@@ -1289,6 +1290,9 @@
     }
   }
 
+  // The browser tab (and a screen reader) should say which room this is.
+  function nameTab(key) { document.title = key && ROOMS[key] ? ROOMS[key].title + ' · Narehate' : 'Narehate Postal Service'; }
+
   async function switchRoom(key, alreadyBusy) {
     if (!alreadyBusy && state.busy) return;
     state.busy = true;
@@ -1297,6 +1301,7 @@
       await wait(500);
       await buildRoom(key);
       state.room = key;
+      nameTab(key);
       route('#room=' + key, true);
       await nextFrame();
       scenes.room.classList.add('is-settled');
@@ -1317,6 +1322,7 @@
       resetCamera('lobby');      // the camera steps back out of the room
       setTimeout(() => { if (state.scene !== 'room') $('room-holder').replaceChildren(); }, 1000);
       state.room = null;
+      nameTab(null);
     } finally {
       state.busy = false;
     }

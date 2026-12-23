@@ -7,7 +7,8 @@
    Settings live in the existing `config` table.
    ========================================================= */
 
-import { ApiError, getDb, nowIso, str, newId, randomHex } from './util.js';
+import { ApiError, getDb, nowIso, str, newId, randomHex, sha256Hex, safeLink } from './util.js';
+import { spend, forgive } from './limits.js';
 import { hashPassword, verifyPassword, USERNAME_RULE, USERNAME_MESSAGE, ageCheck } from './auth.js';
 
 /* ---------------------------------------------------------
@@ -106,6 +107,7 @@ export async function adminSaveSettings(env, values = {}) {
       if (!(n >= 1 && n <= 28)) throw new ApiError('Issue day must be between 1 and 28.');
       value = String(n);
     }
+    if (key.startsWith('shopee_') && value) value = safeLink(value, meta.label);
     if (key === 'signups_open' || key === 'map_open' || key === 'museum_open') value = value === '1' ? '1' : '0';
     if (key === 'signups_open') value = String(values[key]).trim() === '0' ? '0' : '1';
     statements.push(db.prepare(
@@ -134,45 +136,9 @@ export async function grantWelcomeLetter(env, correspondentId) {
     nowIso().slice(0, 10), nowIso()).run();
 }
 
-/* ---------------------------------------------------------
-   PAYMENTS (bank transfer, matched by reference code)
-   NPS-C-00012 -> NRH-00012
-   --------------------------------------------------------- */
+/* A short code for each reader, shown to staff: NPS-C-00012 -> NRH-00012 */
 export function paymentReference(correspondentId) {
   return 'NRH-' + String(correspondentId || '').replace(/^NPS-C-/, '');
-}
-
-export async function paymentInfo(env, user, subscription) {
-  const s = await readSettings(env);
-  return { reference: paymentReference(user.CORRESPONDENT_ID), issue_day: s.issue_day, nextIssueDate: nextIssueDate(s.issue_day) };
-}
-
-export async function claimPayment(env, user) {
-  const db = await getDb(env);
-  await db.prepare(
-    "UPDATE subscriptions SET paid_claimed_at = ?1 WHERE correspondent_id = ?2 AND status = 'PENDING'"
-  ).bind(nowIso(), user.CORRESPONDENT_ID).run();
-  return { success: true };
-}
-
-export async function adminMarkPaid(env, input = {}) {
-  const db = await getDb(env);
-  const ref = str(input.reference, 40).toUpperCase().replace(/\s+/g, '');
-  let sub;
-  if (input.subscriptionId) {
-    sub = await db.prepare('SELECT * FROM subscriptions WHERE subscription_id = ?1').bind(str(input.subscriptionId, 60)).first();
-  } else if (/^NRH-\d+$/.test(ref)) {
-    sub = await db.prepare(
-      "SELECT * FROM subscriptions WHERE correspondent_id = ?1 AND status != 'CANCELLED' ORDER BY created_at DESC LIMIT 1"
-    ).bind('NPS-C-' + ref.slice(4)).first();
-  }
-  if (!sub) throw new ApiError('No subscription found for that reference code.', 404);
-  const now = nowIso();
-  await db.prepare(
-    `UPDATE subscriptions SET status = 'ACTIVE', started_at = COALESCE(started_at, ?1), paid_until = ?2 WHERE subscription_id = ?3`
-  ).bind(now, str(input.paidUntil, 10) || null, sub.subscription_id).run();
-  const user = await db.prepare('SELECT name, correspondent_id FROM users WHERE correspondent_id = ?1').bind(sub.correspondent_id).first();
-  return { success: true, subscription_id: sub.subscription_id, name: user ? user.name : '', reference: paymentReference(sub.correspondent_id) };
 }
 
 /* ---------------------------------------------------------
@@ -213,12 +179,15 @@ export async function saveMyProfile(env, user, input = {}) {
 }
 // <Finish> MY DETAILS
 
-async function requireCurrentPassword(db, user, password) {
+async function requireCurrentPassword(env, db, user, password) {
   const row = await db.prepare('SELECT password_hash, password_salt FROM users WHERE correspondent_id = ?1').bind(user.CORRESPONDENT_ID).first();
   if (!row || !row.password_hash) throw new ApiError('This account signs in with Google and has no password to change.');
+  const bucket = 'password:' + user.CORRESPONDENT_ID;
+  await spend(env, bucket, 8);
   if (!(await verifyPassword(String(password || ''), row.password_hash, row.password_salt))) {
     throw new ApiError('Your current password is not right.', 403);
   }
+  await forgive(env, bucket);
 }
 
 export async function changeMyPassword(env, user, input = {}) {
@@ -226,11 +195,15 @@ export async function changeMyPassword(env, user, input = {}) {
   const next = String(input.newPassword || '');
   if (next.length < 8) throw new ApiError('New password must be at least 8 characters.');
   if (next.length > 200) throw new ApiError('New password is too long.');
-  await requireCurrentPassword(db, user, input.currentPassword);
+  await requireCurrentPassword(env, db, user, input.currentPassword);
   const salt = randomHex(16);
-  await db.prepare('UPDATE users SET password_hash=?1, password_salt=?2 WHERE correspondent_id=?3')
-    .bind(await hashPassword(next, salt), salt, user.CORRESPONDENT_ID).run();
-  // Other devices must sign in again; the current session token is kept by the caller.
+  await db.batch([
+    db.prepare('UPDATE users SET password_hash=?1, password_salt=?2 WHERE correspondent_id=?3')
+      .bind(await hashPassword(next, salt), salt, user.CORRESPONDENT_ID),
+    // every other device has to sign in again
+    db.prepare('DELETE FROM sessions WHERE correspondent_id = ?1 AND token_hash != ?2')
+      .bind(user.CORRESPONDENT_ID, await sha256Hex(str(input.sessionToken, 200)))
+  ]);
   return { success: true };
 }
 
@@ -238,12 +211,58 @@ export async function changeMyEmail(env, user, input = {}) {
   const db = await getDb(env);
   const email = str(input.email, 150).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError('Email format is not valid.');
-  await requireCurrentPassword(db, user, input.currentPassword);
+  await requireCurrentPassword(env, db, user, input.currentPassword);
   const taken = await db.prepare('SELECT correspondent_id FROM users WHERE email = ?1 COLLATE NOCASE AND correspondent_id != ?2')
     .bind(email, user.CORRESPONDENT_ID).first();
   if (taken) throw new ApiError('That email is already registered.');
   await db.prepare('UPDATE users SET email=?1 WHERE correspondent_id=?2').bind(email, user.CORRESPONDENT_ID).run();
   return getMyProfile(env, user);
+}
+
+/* ---------------------------------------------------------
+   THE READER'S OWN DATA: take a copy, or close the account
+   --------------------------------------------------------- */
+export async function exportMyData(env, user) {
+  const db = await getDb(env);
+  const id = user.CORRESPONDENT_ID;
+  const all = async (sql) => (await db.prepare(sql).bind(id).all()).results;
+  return {
+    success: true,
+    exportedAt: nowIso(),
+    profile: (await getMyProfile(env, user)).profile,
+    postalAddresses: await all('SELECT postal_name, address, city, province, postal_code, country FROM postal_addresses WHERE correspondent_id = ?1'),
+    subscriptions: await all('SELECT plan, status, paid_until, started_at, cancelled_at, created_at FROM subscriptions WHERE correspondent_id = ?1'),
+    orders: await all('SELECT shopee_order, product, status, from_month, to_month, created_at FROM orders WHERE correspondent_id = ?1'),
+    letters: await all('SELECT title, date, read_at FROM archives WHERE correspondent_id = ?1'),
+    parcels: await all('SELECT status, prepared_at, dispatched_at, delivered_at, tracking_code FROM dispatches WHERE correspondent_id = ?1')
+  };
+}
+
+export async function deleteMyAccount(env, user, input = {}) {
+  const db = await getDb(env);
+  const id = user.CORRESPONDENT_ID;
+  if (str(input.confirm, 10) !== 'DELETE') throw new ApiError('Type DELETE to confirm.');
+  const row = await db.prepare('SELECT password_hash, is_staff FROM users WHERE correspondent_id = ?1').bind(id).first();
+  if (row && row.password_hash) await requireCurrentPassword(env, db, user, input.currentPassword);
+  if (row && Number(row.is_staff) === 1) await keepOneStaff(db, id);
+  const mine = (sql) => db.prepare(sql).bind(id);
+  await db.batch([
+    // The order number stays, without a name, so it cannot be claimed a second time.
+    mine("UPDATE orders SET correspondent_id = 'DELETED', note = NULL WHERE correspondent_id = ?1"),
+    mine('DELETE FROM sessions WHERE correspondent_id = ?1'),
+    mine('DELETE FROM archives WHERE correspondent_id = ?1'),
+    mine('DELETE FROM dispatches WHERE correspondent_id = ?1'),
+    mine('DELETE FROM email_outbox WHERE correspondent_id = ?1'),
+    mine('DELETE FROM subscriptions WHERE correspondent_id = ?1'),
+    mine('DELETE FROM postal_addresses WHERE correspondent_id = ?1'),
+    mine('DELETE FROM users WHERE correspondent_id = ?1')
+  ]);
+  return { success: true };
+}
+
+async function keepOneStaff(db, leavingId) {
+  const others = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_staff = 1 AND status = 'ACTIVE' AND correspondent_id != ?1").bind(leavingId).first();
+  if (!Number(others && others.n)) throw new ApiError('At least one active staff account must remain.');
 }
 
 /* ---------------------------------------------------------
@@ -278,6 +297,10 @@ export async function adminSaveUser(env, input = {}) {
     const taken = await db.prepare('SELECT correspondent_id FROM users WHERE email = ?1 COLLATE NOCASE AND correspondent_id != ?2').bind(email, id).first();
     if (taken) throw new ApiError('That email belongs to another correspondent.');
   }
+  const before = await db.prepare('SELECT is_staff FROM users WHERE correspondent_id = ?1').bind(id).first();
+  if (!before) throw new ApiError('Correspondent not found.', 404);
+  if (status === 'DISABLED' && Number(before.is_staff) === 1) await keepOneStaff(db, id);
+  if (status === 'DISABLED') await db.prepare('DELETE FROM sessions WHERE correspondent_id = ?1').bind(id).run();
   await db.prepare('UPDATE users SET name=?1, email=?2, phone=?3, notes=?4, status=?5 WHERE correspondent_id=?6')
     .bind(name, email || null, str(input.phone, 40) || null, str(input.notes, 500) || null, status, id).run();
   if (input.shopee_username !== undefined) { // <Start>/<Finish> SHOPEE
@@ -286,10 +309,7 @@ export async function adminSaveUser(env, input = {}) {
   if (input.is_staff !== undefined) {
     const want = input.is_staff === true || input.is_staff === 1 || input.is_staff === '1' ? 1 : 0;
     // never leave the Staff Room with nobody inside
-    if (!want) {
-      const others = await db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_staff = 1 AND status = 'ACTIVE' AND correspondent_id != ?1").bind(id).first();
-      if (!Number(others && others.n)) throw new ApiError('At least one active staff account must remain.');
-    }
+    if (!want) await keepOneStaff(db, id);
     await db.prepare('UPDATE users SET is_staff = ?1 WHERE correspondent_id = ?2').bind(want, id).run();
   }
   const a = input.address;
@@ -325,7 +345,8 @@ export async function staffStatus(env, user) {
   const isStaff = await isStaffUser(env, user.CORRESPONDENT_ID);
   return { success: true, isStaff, canClaim: !isStaff && !(await staffExists(db)) };
 }
-/* Only works while nobody is staff yet; one atomic statement, so two claims cannot both win. */
+/* Only works while nobody is staff yet, and only with the owner key (checked in the router).
+   One atomic statement, so two claims cannot both win. */
 export async function staffClaim(env, user) {
   const db = await getDb(env);
   const res = await db.prepare('UPDATE users SET is_staff = 1 WHERE correspondent_id = ?1 AND NOT EXISTS (SELECT 1 FROM users WHERE is_staff = 1)')

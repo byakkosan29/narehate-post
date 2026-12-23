@@ -99,13 +99,16 @@ export async function submitOrder(env, user, input = {}) {
   return getMyLetters(env, user);
 }
 
+const SHIPPED = ['DISPATCHED', 'IN_TRANSIT', 'DELIVERED'];
+
 /* Reader says the paper letter arrived: opens that issue in My Mail. */
 export async function letterArrived(env, user, issueId) {
   const db = await getDb(env);
   const id = str(issueId, 60);
   const now = nowIso();
-  const d = await db.prepare('SELECT dispatch_id FROM dispatches WHERE correspondent_id = ?1 AND issue_id = ?2').bind(user.CORRESPONDENT_ID, id).first();
+  const d = await db.prepare('SELECT dispatch_id, status FROM dispatches WHERE correspondent_id = ?1 AND issue_id = ?2').bind(user.CORRESPONDENT_ID, id).first();
   if (!d) throw new ApiError('There is no letter on its way for that issue.', 404);
+  if (!SHIPPED.includes(d.status)) throw new ApiError('Your letter has not left the post office yet. This opens once it is shipped.', 409);
   await db.batch([
     db.prepare("UPDATE dispatches SET status = 'DELIVERED', delivered_at = COALESCE(delivered_at, ?1) WHERE dispatch_id = ?2").bind(now, d.dispatch_id),
     db.prepare('UPDATE archives SET unlocked_at = ?1 WHERE correspondent_id = ?2 AND issue_id = ?3 AND unlocked_at IS NULL').bind(now, user.CORRESPONDENT_ID, id)
@@ -188,7 +191,7 @@ export async function adminDecideOrder(env, input = {}) {
   const db = await getDb(env);
   const order = await db.prepare('SELECT * FROM orders WHERE order_id = ?1').bind(str(input.orderId, 60)).first();
   if (!order) throw new ApiError('That order does not exist.', 404);
-  if (order.status !== 'PENDING') throw new ApiError('This order was already ' + order.status.toLowerCase() + '.');
+  if (order.status !== 'PENDING') throw new ApiError('This order was already ' + order.status.toLowerCase() + '.', 409);
   const now = nowIso();
   if (str(input.decision, 10).toUpperCase() === 'REJECT') {
     await db.prepare("UPDATE orders SET status = 'REJECTED', note = ?1, decided_at = ?2 WHERE order_id = ?3")
@@ -205,10 +208,11 @@ export async function adminDecideOrder(env, input = {}) {
   const from = current && current >= upcoming ? addMonths(current, 1) : upcoming;
   const to = addMonths(from, product.months - 1);
   const plan = productKey === 'SINGLE' ? 'SINGLE_ISSUE' : 'MONTHLY_LETTER';
-  const statements = [
-    db.prepare("UPDATE orders SET status = 'CONFIRMED', product = ?1, months = ?2, from_month = ?3, to_month = ?4, note = ?5, decided_at = ?6 WHERE order_id = ?7")
-      .bind(productKey, product.months, from, to, str(input.note, 300) || null, now, order.order_id)
-  ];
+  // Claim the order first: if two people confirm at once, only one books the months.
+  const claimed = await db.prepare("UPDATE orders SET status = 'CONFIRMED', product = ?1, months = ?2, from_month = ?3, to_month = ?4, note = ?5, decided_at = ?6 WHERE order_id = ?7 AND status = 'PENDING'")
+    .bind(productKey, product.months, from, to, str(input.note, 300) || null, now, order.order_id).run();
+  if (!claimed.meta.changes) throw new ApiError('This order was already decided.', 409);
+  const statements = [];
   if (sub) {
     statements.push(db.prepare("UPDATE subscriptions SET status = 'ACTIVE', plan = ?1, delivery = 'POST', paid_until = ?2, started_at = COALESCE(started_at, ?3) WHERE subscription_id = ?4")
       .bind(plan, to, now, sub.subscription_id));

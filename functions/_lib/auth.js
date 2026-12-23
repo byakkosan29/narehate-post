@@ -11,6 +11,7 @@
    existing frontend keeps working.
    ========================================================= */
 
+import { spend, forgive } from './limits.js';
 import { APP, ApiError, getDb, nowIso, str, randomHex, sha256Hex, toHex, safeEqual } from './util.js';
 
 /* ---------------------------------------------------------
@@ -312,24 +313,36 @@ export async function registerWithPassword(env, data = {}) {
 }
 // <Finish> SIMPLE DOOR
 
-export async function loginWithPassword(env, identifier, password) {
+export async function loginWithPassword(env, identifier, password, ip = 'local') {
   const db = await getDb(env);
   const credential = str(identifier, 200).toLowerCase();
   if (!credential) throw new ApiError('Username, email or phone number is required.');
   if (!password) throw new ApiError('Password is required.');
+  if (String(password).length > 200) throw new ApiError('Credential or password is not valid.', 401);
 
-  const user =
-    (await findUser(db, 'username', credential)) ||
-    (await findUser(db, 'email', credential)) ||
-    (await findUser(db, 'phone', credential));
+  // Carriers share one address among many phones, so the address limit is generous
+  // and the tight limit is per account from one address.
+  const mine = 'login:' + credential + '|' + ip;
+  await spend(env, 'login-ip:' + ip, 60);
+  await spend(env, mine, 8);
+  await spend(env, 'login-id:' + credential, 60);
 
-  if (!user) {
+  // A phone number is not unique and may equal somebody else's username, so try every match.
+  const found = [];
+  for (const column of ['username', 'email', 'phone']) {
+    const row = await findUser(db, column, credential);
+    if (row && !found.some((other) => other.correspondent_id === row.correspondent_id)) found.push(row);
+  }
+  if (!found.length) {
     return { success: true, authenticated: false, registered: false, needsRegistration: true, user: null };
   }
-  if (user.status !== 'ACTIVE') throw new ApiError('This account is not active.', 403);
-  if (!(await verifyPassword(String(password), user.password_hash, user.password_salt))) {
-    throw new ApiError('Credential or password is not valid.', 401);
+  let user = null;
+  for (const row of found) {
+    if (await verifyPassword(String(password), row.password_hash, row.password_salt)) { user = row; break; }
   }
+  if (!user) throw new ApiError('Credential or password is not valid.', 401);
+  if (user.status !== 'ACTIVE') throw new ApiError('This account is not active.', 403);
+  await forgive(env, mine);
   await touchLastLogin(db, user.correspondent_id);
   return { success: true, authenticated: true, registered: true, needsRegistration: false, user: sanitizeUser(user) };
 }

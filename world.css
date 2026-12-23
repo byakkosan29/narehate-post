@@ -203,6 +203,8 @@ body.tod-night { --tint: linear-gradient(180deg, rgba(36, 56, 140, 0.62), rgba(1
 }
 #scene-street.is-active .street-panel { opacity: 1; transform: none; }
 #scene-street.is-card .street-panel, #scene-street.is-open .street-panel { opacity: 0; transform: translateY(20px); pointer-events: none; transition-delay: 0s; transition-duration: 0.4s; }
+/* Faded out must also mean out of reach: no keyboard focus on the hidden door buttons. */
+#scene-street.is-card .street-panel, #scene-street.is-open .street-panel { visibility: hidden; transition: opacity 0.4s, transform 0.4s, visibility 0s 0.4s; }
 .street-titles span { display: block; font-size: 10px; letter-spacing: 0.36em; text-transform: uppercase; color: rgba(241, 234, 223, 0.6); }
 .street-titles strong { display: block; font-weight: normal; font-size: clamp(30px, 3.4vw, 44px); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); line-height: 1.1; margin: 4px 0 6px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
 .street-titles em { display: block; font-size: 14px; color: rgba(241, 234, 223, 0.7); }

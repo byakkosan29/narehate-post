@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VENDORED = ("node_modules/", "skills/vendor/", ".agents/skills/", ".claude/skills/")
+VENDORED = ("node_modules/", "skills/vendor/", "skills/byakko/vendor/", ".agents/skills/", ".claude/skills/", ".claude/commands/")
 CODE = re.compile(r"\.(js|mjs|cjs|ts|tsx|jsx|svelte|vue|py|gs|html|css|sql|sh|ps1|php)$")
 COMMENT = re.compile(r"^\s*(//+|#+!?|\*+/?|/\*+|<!--|--+>?)\s?|\s*(\*/|-->)\s*$")
 
